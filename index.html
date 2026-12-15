@@ -1,0 +1,1395 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Lektor &amp; BLAZE HARMONY (Antigravity Edition)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            blaze: {
+              50: '#fff7ed',
+              100: '#ffedd5',
+              200: '#fed7aa',
+              500: '#f97316',
+              600: '#ea580c',
+              700: '#c2410c',
+              900: '#7c2d12',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Jemné posuvníky pro lepší čitelnost na desktopu */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .chat-prose pre {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 0.75rem;
+      border-radius: 0.5rem;
+      overflow-x: auto;
+      margin: 0.5rem 0;
+      font-size: 0.8125rem;
+    }
+    .chat-prose code {
+      background: rgba(15, 23, 42, 0.08);
+      padding: 0.1rem 0.35rem;
+      border-radius: 0.25rem;
+      font-size: 0.875em;
+    }
+    .chat-prose pre code {
+      background: transparent;
+      padding: 0;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 h-screen overflow-hidden flex flex-col">
+
+  <!-- Horní lišta -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 px-4 py-3 flex items-center justify-between shrink-0">
+    <div class="flex items-center gap-3">
+      <button id="toggleSidebarBtn" type="button" class="lg:hidden p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200" title="Zobrazit/skrýt podklady">
+        ☰
+      </button>
+      <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-blaze-500 to-amber-600 flex items-center justify-center font-bold text-white shadow">
+        BH
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-semibold leading-tight flex items-center gap-2">
+          AI Lektor &amp; BLAZE HARMONY
+          <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-blaze-600/20 text-blaze-200 border border-blaze-500/30">
+            Antigravity Edition
+          </span>
+        </h1>
+        <p class="text-xs text-slate-400 hidden sm:block">
+          Servisní a technický asistent pro topenáře • Vzdálená JSON synchronizace &amp; Google Gemini REST API
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 sm:gap-3">
+      <div id="apiStatusBadge" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 flex items-center gap-1.5">
+        <span id="apiStatusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span id="apiStatusText">API klíč nenastaven</span>
+      </div>
+      <button id="openSettingsBtn" type="button" class="text-xs sm:text-sm px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 transition">
+        ⚙️ API &amp; Model
+      </button>
+    </div>
+  </header>
+
+  <!-- Hlavní dvousloupcový obsah -->
+  <div class="flex-1 flex overflow-hidden relative">
+
+    <!-- LEVÝ PANEL: Vzdálená synchronizace a správa aktivních dokumentů -->
+    <aside id="leftSidebar" class="w-full sm:w-96 lg:w-[390px] bg-white border-r border-slate-200 flex flex-col shrink-0 absolute lg:static inset-y-0 left-0 z-20 transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+      <div class="p-4 border-b border-slate-200 space-y-3 bg-slate-50/70">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-800 uppercase tracking-wide flex items-center gap-1.5">
+            <span>🔄</span> Vzdálená synchronizace
+          </h2>
+          <button id="closeSidebarBtn" type="button" class="lg:hidden text-slate-500 hover:text-slate-800 text-sm px-2 py-1">
+            ✕ Zavřít
+          </button>
+        </div>
+
+        <div>
+          <label for="remoteSyncUrl" class="block text-xs font-medium text-slate-600 mb-1">
+            Vzdálený zdroj aktualizací (URL odkaz na JSON balíček)
+          </label>
+          <div class="flex gap-2">
+            <!-- V produkci upravte výchozí value na přímou URL vašeho hostovaného blaze-harmony-bundle.json -->
+            <input
+              id="remoteSyncUrl"
+              type="url"
+              value="./blaze-harmony-bundle.json"
+              placeholder="https://vas-web.cz/blaze-harmony-bundle.json"
+              class="flex-1 min-w-0 text-xs px-2.5 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blaze-500"
+            />
+            <button
+              id="syncRemoteBtn"
+              type="button"
+              class="px-3 py-2 rounded-lg bg-blaze-600 hover:bg-blaze-700 text-white text-xs font-medium shrink-0 transition disabled:opacity-50"
+            >
+              Synchronizovat
+            </button>
+          </div>
+          <p id="syncStatusMsg" class="text-[11px] text-slate-500 mt-1.5 min-h-[16px]">
+            Zadejte URL JSON balíčku s manuály a pravidly.
+          </p>
+        </div>
+
+        <!-- Využití kontextového okna -->
+        <div class="pt-1">
+          <div class="flex justify-between text-[11px] text-slate-600 mb-1">
+            <span>Aktivní kontext pro AI</span>
+            <span id="contextUsageLabel" class="font-medium">0 / 180 000 znaků</span>
+          </div>
+          <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+            <div id="contextUsageBar" class="h-full bg-blaze-500 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Seznam aktivních dokumentů -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-2.5">
+        <div class="flex items-center justify-between mb-1">
+          <h3 class="text-xs font-semibold text-slate-700 uppercase tracking-wide">
+            Aktivní dokumenty (<span id="docsCount">0</span>)
+          </h3>
+          <div class="flex items-center gap-2">
+            <button id="selectAllDocsBtn" type="button" class="text-[11px] text-blaze-600 hover:underline">Vše</button>
+            <span class="text-slate-300">|</span>
+            <button id="deselectAllDocsBtn" type="button" class="text-[11px] text-slate-500 hover:underline">Nic</button>
+          </div>
+        </div>
+
+        <div id="docsList" class="space-y-2"></div>
+      </div>
+
+      <!-- Patička levého panelu: Export JSON balíčku -->
+      <div class="p-3.5 border-t border-slate-200 bg-slate-50 flex flex-col gap-2">
+        <button
+          id="exportJsonBtn"
+          type="button"
+          class="w-full py-2 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-medium flex items-center justify-center gap-2 transition"
+        >
+          <span>📦</span> Exportovat znalostní balíček (.json)
+        </button>
+        <div class="flex items-center justify-between text-[11px] text-slate-400 px-1">
+          <span>Data uložena v LocalStorage</span>
+          <button id="resetAppBtn" type="button" class="text-red-500 hover:text-red-700 hover:underline">
+            Obnovit výchozí
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- PRAVÝ PANEL: Konverzace a správa pravidel -->
+    <main class="flex-1 flex flex-col min-w-0 bg-slate-100">
+
+      <!-- Přepínač pohledu / horní lišta pravidel -->
+      <div class="bg-white border-b border-slate-200 px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2">
+          <button
+            id="tabChatBtn"
+            type="button"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blaze-50 text-blaze-700 border border-blaze-200"
+          >
+            💬 Konverzace s lektorem
+          </button>
+          <button
+            id="tabRulesBtn"
+            type="button"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-transparent"
+          >
+            📋 Naučená pravidla (<span id="rulesCountBadge">0</span>)
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-slate-500 hidden sm:inline">Model:</span>
+          <select id="quickModelSelect" class="text-xs border border-slate-300 rounded-lg px-2 py-1 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blaze-500">
+            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+            <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+          </select>
+          <button id="clearChatBtn" type="button" class="text-xs px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-600">
+            Vyčistit chat
+          </button>
+        </div>
+      </div>
+
+      <!-- Pohled 1: CHAT -->
+      <section id="chatView" class="flex-1 flex flex-col min-h-0">
+        <div id="chatMessages" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4"></div>
+
+        <!-- Vstupní formulář chatu -->
+        <div class="bg-white border-t border-slate-200 p-3 sm:p-4 shrink-0">
+          <form id="chatForm" class="max-w-4xl mx-auto space-y-2">
+            <div class="flex gap-2 items-end">
+              <textarea
+                id="chatInput"
+                rows="2"
+                placeholder="Zeptejte se na kotel BLAZE HARMONY (nebo napište „Učím tě: ...“, „Zapamatuj si: ...“, „Pravidlo: ...“)"
+                class="flex-1 resize-none rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blaze-500 bg-slate-50 focus:bg-white"
+              ></textarea>
+              <button
+                id="sendBtn"
+                type="submit"
+                class="px-4 py-2.5 h-[44px] rounded-xl bg-blaze-600 hover:bg-blaze-700 text-white text-sm font-medium shrink-0 transition disabled:opacity-50"
+              >
+                Odeslat
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+              <span>
+                Tip: Příkazy <code class="bg-slate-100 px-1 rounded">Učím tě...</code>, <code class="bg-slate-100 px-1 rounded">Zapamatuj si...</code> a <code class="bg-slate-100 px-1 rounded">Pravidlo:...</code> se uloží přímo do pravidel.
+              </span>
+              <span>Enter = odeslat, Shift+Enter = nový řádek</span>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Pohled 2: SPRÁVA PRAVIDEL -->
+      <section id="rulesView" class="hidden flex-1 overflow-y-auto p-4 sm:p-6">
+        <div class="max-w-3xl mx-auto space-y-4">
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <h3 class="text-sm font-semibold text-slate-800 mb-1">Přidat nové servisní pravidlo</h3>
+            <p class="text-xs text-slate-500 mb-3">
+              Pravidla mají v systémovém promptu nejvyšší prioritu (<strong>MUST FOLLOW</strong>).
+            </p>
+            <form id="addRuleForm" class="flex gap-2">
+              <input
+                id="newRuleInput"
+                type="text"
+                placeholder="Např.: Při hlášce E04 vždy nejprve zkontroluj teplotní spád a čistotu spalinového čidla."
+                class="flex-1 text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500"
+              />
+              <button type="submit" class="px-4 py-2 rounded-lg bg-blaze-600 hover:bg-blaze-700 text-white text-sm font-medium shrink-0">
+                Uložit pravidlo
+              </button>
+            </form>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-semibold text-slate-800">Aktivní pravidla v paměti</h3>
+              <span class="text-xs text-slate-500">Centrální pravidla + lokální doučení</span>
+            </div>
+            <div id="rulesList" class="space-y-2"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODÁLNÍ OKNO: API klíč a nastavení modelu -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4 border border-slate-200">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-slate-900">Nastavení Google Gemini API</h3>
+        <button id="closeSettingsBtn" type="button" class="text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="apiKeyInput" class="block text-xs font-medium text-slate-700 mb-1">
+            Google AI Studio API klíč
+          </label>
+          <input
+            id="apiKeyInput"
+            type="password"
+            placeholder="AIza..."
+            class="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500"
+          />
+          <p class="text-[11px] text-slate-500 mt-1">
+            Klíč je uložen pouze lokálně v <code>localStorage</code> vašeho prohlížeče a komunikuje přímo s <code>generativelanguage.googleapis.com</code>.
+          </p>
+        </div>
+
+        <div>
+          <label for="modalModelSelect" class="block text-xs font-medium text-slate-700 mb-1">
+            Preferovaný model Gemini
+          </label>
+          <select id="modalModelSelect" class="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blaze-500">
+            <option value="gemini-2.5-flash">gemini-2.5-flash (doporučený, rychlý)</option>
+            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (úsporný)</option>
+            <option value="gemini-2.5-pro">gemini-2.5-pro (složitá diagnostika)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="cancelSettingsBtn" type="button" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50">
+          Zrušit
+        </button>
+        <button id="saveSettingsBtn" type="button" class="px-4 py-2 rounded-lg bg-blaze-600 hover:bg-blaze-700 text-white text-xs font-medium">
+          Uložit nastavení
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODÁLNÍ OKNO: Doučení / Oprava odpovědi (🎓 Opravit / Doučit) -->
+  <div id="teachModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-5 space-y-4 border border-slate-200">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-slate-900">🎓 Opravit odpověď a doučit AI lektora</h3>
+        <button id="closeTeachBtn" type="button" class="text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1.5 text-xs">
+        <div class="font-semibold text-slate-700">Původní dotaz:</div>
+        <div id="teachOriginalQuestion" class="text-slate-600 italic max-h-20 overflow-y-auto"></div>
+      </div>
+
+      <div>
+        <label for="teachRuleInput" class="block text-xs font-medium text-slate-700 mb-1">
+          Nové servisní pravidlo / oprava postupu
+        </label>
+        <textarea
+          id="teachRuleInput"
+          rows="4"
+          placeholder="Napište správný postup nebo pravidlo, kterým se má AI řídit..."
+          class="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500"
+        ></textarea>
+        <p class="text-[11px] text-slate-500 mt-1">
+          Po uložení se toto pravidlo zařadí s nejvyšší prioritou, chybná odpověď se smaže a původní dotaz se ihned přegeneruje.
+        </p>
+      </div>
+
+      <div class="flex justify-end gap-2">
+        <button id="cancelTeachBtn" type="button" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50">
+          Zrušit
+        </button>
+        <button id="applyTeachBtn" type="button" class="px-4 py-2 rounded-lg bg-blaze-600 hover:bg-blaze-700 text-white text-xs font-medium">
+          Uložit pravidlo a přegenerovat
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODÁLNÍ OKNO: Náhled dokumentu -->
+  <div id="docPreviewModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[85vh] flex flex-col border border-slate-200">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 id="previewDocTitle" class="text-base font-semibold text-slate-900">Náhled dokumentu</h3>
+          <p id="previewDocMeta" class="text-xs text-slate-500"></p>
+        </div>
+        <button id="closePreviewBtn" type="button" class="text-slate-400 hover:text-slate-700 text-lg">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto flex-1">
+        <pre id="previewDocContent" class="text-xs text-slate-700 whitespace-pre-wrap font-mono leading-relaxed"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. KONSTANTY, KATALOG A KLÍČE LOCALSTORAGE
+    // =========================================================================
+    const MAX_CONTEXT_CHARS = 180000;
+    const DEFAULT_SYNC_URL = './blaze-harmony-bundle.json';
+    const ALLOWED_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro'];
+
+    const STORAGE_KEYS = {
+      DOCS: 'bh_lektor_docs_v1',
+      RULES: 'bh_lektor_rules_v1',
+      MESSAGES: 'bh_lektor_messages_v1',
+      MODEL: 'bh_lektor_model_v1',
+      API_KEY: 'bh_lektor_api_key_v1',
+      SYNC_URL: 'bh_lektor_sync_url_v1'
+    };
+
+    const BLAZE_OFFICIAL_CATALOG = [
+      {
+        id: 'catalog-comfort',
+        title: 'BLAZE HARMONY — Řada COMFORT (výchozí přehled)',
+        category: 'Výchozí katalog',
+        updatedAt: '2026-01-01',
+        enabled: true,
+        content: [
+          'ŘADA: BLAZE COMFORT',
+          'Určení: Zplynovací kotle na kusové dřevo a dřevní brikety pro rodinné domy a menší objekty.',
+          'Klíčové vlastnosti:',
+          '- Patentovaný směšovací rošt a třízónové spalování pro vysokou účinnost a nízké emise.',
+          '- Mechanická detekce paliva a ochrana proti prohoření.',
+          '- Přirozený či řízený odtah spalin dle konkrétní varianty a zapojení s akumulační nádrží.',
+          'Poznámka: Pro přesné parametry konkrétního výkonu (kW), zapojení ekvitermní regulace a servisní kódy vždy synchronizujte oficiální PDF manuál přes vzdálený JSON balíček.'
+        ].join('\n')
+      },
+      {
+        id: 'catalog-green',
+        title: 'BLAZE HARMONY — Řada GREEN (výchozí přehled)',
+        category: 'Výchozí katalog',
+        updatedAt: '2026-01-01',
+        enabled: true,
+        content: [
+          'ŘADA: BLAZE GREEN',
+          'Určení: Zplynovací kotel na dřevo s pokročilou konstrukcí spalovací komory a důrazem na komfort obsluhy.',
+          'Klíčové vlastnosti:',
+          '- Nová generace trysky a optimalizované vedení primárního i sekundárního vzduchu.',
+          '- Možnost provozu i při nižších výkonech při zachování čistoty spalování a dlouhé životnosti tělesa.',
+          '- Podpora napojení na akumulační nádrž a řídicí jednotku kotle.',
+          'Poznámka: Detailní servisní postupy a schémata zapojení doplní vzdáleně synchronizovaný návod.'
+        ].join('\n')
+      },
+      {
+        id: 'catalog-green-combi',
+        title: 'BLAZE HARMONY — Řada GREEN COMBI (výchozí přehled)',
+        category: 'Výchozí katalog',
+        updatedAt: '2026-01-01',
+        enabled: true,
+        content: [
+          'ŘADA: BLAZE GREEN COMBI',
+          'Určení: Kombinovaný zplynovací kotel na kusové dřevo a dřevní pelety s automatickým přechodem.',
+          'Klíčové vlastnosti:',
+          '- Dvě paliva (kusové dřevo + pelety) s automatickým zapálením pelet po dohoření dřeva.',
+          '- Integrovaný hořák na pelety a elektronické řízení přívodů vzduchu.',
+          '- Vhodné pro bezobslužný provoz při delší nepřítomnosti uživatele.',
+          'Poznámka: Nastavení podavače pelet, časy čištění a alarmy ověřujte podle aktuálního synchronizovaného manuálu.'
+        ].join('\n')
+      },
+      {
+        id: 'catalog-lambda',
+        title: 'BLAZE HARMONY — Řada LAMBDA (výchozí přehled)',
+        category: 'Výchozí katalog',
+        updatedAt: '2026-01-01',
+        enabled: true,
+        content: [
+          'ŘADA: BLAZE LAMBDA / PRAKTIK LAMBDA',
+          'Určení: Zplynovací kotle vybavené širokopásmovou lambda sondou pro automatickou regulaci spalování.',
+          'Klíčové vlastnosti:',
+          '- Automatické řízení primárního a sekundárního vzduchu servopohony podle zbytkového kyslíku ve spalinách.',
+          '- Plynulá modulace výkonu, vysoká účinnost a stabilní spalování i při proměnlivé vlhkosti paliva.',
+          '- Servisní kontrola zahrnuje kalibraci/čistotu lambda sondy, těsnost dvířek a průchodnost vzduchových kanálů.',
+          'Poznámka: Pro konkrétní hodnoty O2, servisní menu a chybové stavy použijte synchronizovaný servisní manuál.'
+        ].join('\n')
+      }
+    ];
+
+    const WELCOME_MESSAGE = {
+      id: 'welcome-msg',
+      role: 'model',
+      text: [
+        'Vítejte v aplikaci **AI Lektor & BLAZE HARMONY (Antigravity Edition)**.',
+        '',
+        'Jsem váš odborný technický lektor pro kotle **BLAZE HARMONY** (řady COMFORT, GREEN, GREEN COMBI, LAMBDA).',
+        '',
+        '**Jak začít:**',
+        '1. Vpravo nahoře klikněte na **⚙️ API & Model** a vložte svůj Google AI Studio API klíč.',
+        '2. V levém panelu můžete jedním kliknutím stáhnout vzdálený balíček manuálů (`Synchronizovat`) a zaškrtnutím vybrat aktivní dokumenty.',
+        '3. Pokud mě chcete naučit konkrétní servisní postup, napište v chatu např. `Učím tě: ...`, `Zapamatuj si: ...`, `Pravidlo: ...` nebo použijte tlačítko **🎓 Opravit / Doučit** u jakékoli mé odpovědi.'
+      ].join('\n'),
+      timestamp: new Date().toISOString(),
+      isWelcome: true
+    };
+
+    // =========================================================================
+    // 2. STAV APLIKACE A TRVALÁ PAMĚŤ (state, loadState, saveState)
+    // =========================================================================
+    let state = {
+      docs: [],
+      rules: [],
+      messages: [],
+      model: 'gemini-2.5-flash',
+      apiKey: '',
+      syncUrl: DEFAULT_SYNC_URL,
+      isGenerating: false,
+      teachTargetMessageId: null
+    };
+
+    function safeJsonParse(raw, fallback) {
+      if (!raw) return fallback;
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return fallback;
+      }
+    }
+
+    function loadState() {
+      const savedDocs = safeJsonParse(localStorage.getItem(STORAGE_KEYS.DOCS), null);
+      const savedRules = safeJsonParse(localStorage.getItem(STORAGE_KEYS.RULES), null);
+      const savedMessages = safeJsonParse(localStorage.getItem(STORAGE_KEYS.MESSAGES), null);
+      const savedModel = localStorage.getItem(STORAGE_KEYS.MODEL);
+      const savedApiKey = localStorage.getItem(STORAGE_KEYS.API_KEY);
+      const savedSyncUrl = localStorage.getItem(STORAGE_KEYS.SYNC_URL);
+
+      state.docs = Array.isArray(savedDocs) && savedDocs.length > 0
+        ? savedDocs
+        : JSON.parse(JSON.stringify(BLAZE_OFFICIAL_CATALOG));
+
+      state.rules = Array.isArray(savedRules) ? savedRules : [];
+
+      state.messages = Array.isArray(savedMessages) && savedMessages.length > 0
+        ? savedMessages
+        : [Object.assign({}, WELCOME_MESSAGE, { timestamp: new Date().toISOString() })];
+
+      state.model = ALLOWED_MODELS.includes(savedModel) ? savedModel : 'gemini-2.5-flash';
+      state.apiKey = savedApiKey || '';
+      state.syncUrl = savedSyncUrl || DEFAULT_SYNC_URL;
+
+      saveState();
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEYS.DOCS, JSON.stringify(state.docs));
+      localStorage.setItem(STORAGE_KEYS.RULES, JSON.stringify(state.rules));
+      localStorage.setItem(STORAGE_KEYS.MESSAGES, JSON.stringify(state.messages));
+      localStorage.setItem(STORAGE_KEYS.MODEL, state.model);
+      localStorage.setItem(STORAGE_KEYS.API_KEY, state.apiKey);
+      localStorage.setItem(STORAGE_KEYS.SYNC_URL, state.syncUrl);
+    }
+
+    // =========================================================================
+    // 3. POMOCNÉ FUNKCE PRO UI A BEZPEČNOST
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatRichText(rawText) {
+      const codeBlocks = [];
+      const escaped = escapeHtml(rawText).replace(/```([\s\S]*?)```/g, (_, code) => {
+        const placeholder = `__CODE_BLOCK_${codeBlocks.length}__`;
+        codeBlocks.push(`<pre><code>${code.trim()}</code></pre>`);
+        return placeholder;
+      });
+
+      let formatted = escaped
+        .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\n/g, '<br>');
+
+      codeBlocks.forEach((block, idx) => {
+        formatted = formatted.replace(`__CODE_BLOCK_${idx}__`, block);
+      });
+      return formatted;
+    }
+
+    function generateId(prefix = 'item') {
+      return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    function normalizeKey(value) {
+      return String(value || '').trim().toLowerCase();
+    }
+
+    function getActiveContextStats() {
+      let totalChars = 0;
+      let includedDocs = 0;
+      const enabledDocs = state.docs.filter(d => d.enabled);
+
+      for (const doc of enabledDocs) {
+        const len = (doc.content || '').length;
+        if (totalChars + len <= MAX_CONTEXT_CHARS) {
+          totalChars += len;
+          includedDocs++;
+        } else {
+          totalChars = MAX_CONTEXT_CHARS;
+          break;
+        }
+      }
+
+      const rawEnabledChars = enabledDocs.reduce((sum, d) => sum + (d.content || '').length, 0);
+      return {
+        rawEnabledChars,
+        effectiveChars: Math.min(rawEnabledChars, MAX_CONTEXT_CHARS),
+        enabledCount: enabledDocs.length,
+        includedDocs,
+        isTruncated: rawEnabledChars > MAX_CONTEXT_CHARS
+      };
+    }
+
+    // =========================================================================
+    // 4. VZDÁLENÁ SYNCHRONIZACE BALÍČKŮ (syncBlazeHarmonyRemote, toggleDoc)
+    // =========================================================================
+    async function syncBlazeHarmonyRemote() {
+      const urlInput = document.getElementById('remoteSyncUrl');
+      const syncBtn = document.getElementById('syncRemoteBtn');
+      const statusMsg = document.getElementById('syncStatusMsg');
+
+      const targetUrl = (urlInput.value || '').trim();
+      if (!targetUrl) {
+        statusMsg.textContent = 'Zadejte platnou URL adresu JSON balíčku.';
+        statusMsg.className = 'text-[11px] text-red-600 mt-1.5';
+        return;
+      }
+
+      state.syncUrl = targetUrl;
+      saveState();
+
+      syncBtn.disabled = true;
+      syncBtn.textContent = 'Stahuji...';
+      statusMsg.textContent = 'Stahuji vzdálený balíček...';
+      statusMsg.className = 'text-[11px] text-slate-500 mt-1.5';
+
+      try {
+        const response = await fetch(targetUrl, { cache: 'no-store' });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status} (${response.statusText || 'Chyba serveru'})`);
+        }
+
+        const data = await response.json();
+        if (!data || typeof data !== 'object') {
+          throw new Error('Stažený soubor neobsahuje platný JSON objekt.');
+        }
+
+        let addedDocs = 0;
+        let updatedDocs = 0;
+        let mergedRules = 0;
+
+        // 1. Sloučení dokumentů (podle id nebo názvu)
+        if (Array.isArray(data.docs)) {
+          for (const remoteDoc of data.docs) {
+            if (!remoteDoc || (!remoteDoc.title && !remoteDoc.id)) continue;
+
+            const remoteId = remoteDoc.id ? String(remoteDoc.id) : null;
+            const remoteTitle = String(remoteDoc.title || remoteDoc.name || remoteId);
+            const remoteContent = String(remoteDoc.content || remoteDoc.text || '');
+
+            const existingIdx = state.docs.findIndex(d =>
+              (remoteId && d.id === remoteId) ||
+              normalizeKey(d.title) === normalizeKey(remoteTitle)
+            );
+
+            if (existingIdx >= 0) {
+              const prev = state.docs[existingIdx];
+              state.docs[existingIdx] = {
+                ...prev,
+                id: remoteId || prev.id,
+                title: remoteTitle,
+                category: remoteDoc.category || prev.category || 'Vzdálený manuál',
+                updatedAt: remoteDoc.updatedAt || data.updatedAt || new Date().toISOString().slice(0, 10),
+                content: remoteContent,
+                source: 'remote',
+                enabled: prev.enabled !== false
+              };
+              updatedDocs++;
+            } else {
+              state.docs.push({
+                id: remoteId || generateId('doc'),
+                title: remoteTitle,
+                category: remoteDoc.category || 'Vzdálený manuál',
+                updatedAt: remoteDoc.updatedAt || data.updatedAt || new Date().toISOString().slice(0, 10),
+                content: remoteContent,
+                source: 'remote',
+                enabled: remoteDoc.enabled !== false
+              });
+              addedDocs++;
+            }
+          }
+        }
+
+        // 2. Sloučení centrálních pravidel z data.rules s lokálními pravidly uživatele
+        if (Array.isArray(data.rules)) {
+          const existingRuleTexts = new Set(state.rules.map(r => normalizeKey(r.text)));
+          for (const item of data.rules) {
+            const text = typeof item === 'string' ? item.trim() : String(item?.text || '').trim();
+            if (!text || existingRuleTexts.has(normalizeKey(text))) continue;
+
+            state.rules.push({
+              id: (typeof item === 'object' && item.id) ? String(item.id) : generateId('rule'),
+              text,
+              source: 'remote',
+              createdAt: (typeof item === 'object' && item.createdAt) ? item.createdAt : new Date().toISOString()
+            });
+            existingRuleTexts.add(normalizeKey(text));
+            mergedRules++;
+          }
+        }
+
+        saveState();
+        renderAll();
+
+        const versionInfo = data.version ? ` (v${data.version})` : '';
+        statusMsg.textContent = `Hotovo${versionInfo}: +${addedDocs} nových, ${updatedDocs} aktualizovaných dok., +${mergedRules} pravidel.`;
+        statusMsg.className = 'text-[11px] text-emerald-700 mt-1.5 font-medium';
+      } catch (err) {
+        console.error('Chyba vzdálené synchronizace:', err);
+        statusMsg.textContent = `Chyba synchronizace: ${err.message}. Zkontrolujte URL a CORS hlavičky.`;
+        statusMsg.className = 'text-[11px] text-red-600 mt-1.5';
+      } finally {
+        syncBtn.disabled = false;
+        syncBtn.textContent = 'Synchronizovat';
+      }
+    }
+
+    function toggleDoc(docId) {
+      const target = state.docs.find(d => d.id === docId);
+      if (!target) return;
+      target.enabled = !target.enabled;
+      saveState();
+      renderDocsList();
+      renderContextUsage();
+    }
+
+    // =========================================================================
+    // 5. SYSTÉMOVÝ PROMPT A KONTEXTOVÉ OKNO (buildSystemPrompt)
+    // =========================================================================
+    function buildSystemPrompt() {
+      const sections = [];
+
+      sections.push(
+        'Jsi odborný technický lektor a servisní specialista pro kotle na biomasu značky BLAZE HARMONY (řady COMFORT, GREEN, GREEN COMBI, LAMBDA).',
+        'Komunikuj česky, věcně, přesně a srozumitelně pro topenáře a servisní techniky.',
+        'Odpovědi opírej především o poskytnuté technické podklady a naučená pravidla. Pokud určitý konkrétní parametr (např. přesný chybový kód nebo rozměr pro konkrétní výkon) v aktivních dokumentech chybí, jasně na to upozorni a doporuč synchronizovat příslušný manuál — nikdy si technické hodnoty nevymýšlej.'
+      );
+
+      if (state.rules.length > 0) {
+        sections.push('\n=== NAUČENÁ SERVISNÍ PRAVIDLA (MUST FOLLOW — NEJVYŠŠÍ PRIORITA) ===');
+        state.rules.forEach((rule, index) => {
+          sections.push(`${index + 1}. [MUST FOLLOW] ${rule.text}`);
+        });
+      }
+
+      const enabledDocs = state.docs.filter(d => d.enabled && d.content);
+      let usedChars = 0;
+
+      sections.push('\n=== AKTIVNÍ TECHNICKÁ DOKUMENTACE BLAZE HARMONY ===');
+      if (enabledDocs.length === 0) {
+        sections.push('(Žádné dokumenty nejsou aktuálně zaškrtnuty. Odpovídej pouze na základě obecných znalostí role a naučených pravidel, a upozorni uživatele na neaktivní podklady.)');
+      } else {
+        for (const doc of enabledDocs) {
+          const header = `\n--- DOKUMENT: ${doc.title} (${doc.category || 'Manuál'}) ---\n`;
+          const body = doc.content || '';
+          const remaining = MAX_CONTEXT_CHARS - usedChars;
+
+          if (remaining <= header.length + 50) {
+            sections.push('\n[Upozornění: Další aktivní dokumenty přesáhly bezpečnostní limit kontextu 180 000 znaků a nebyly připojeny.]');
+            break;
+          }
+
+          if (header.length + body.length <= remaining) {
+            sections.push(header + body);
+            usedChars += header.length + body.length;
+          } else {
+            const allowedBodyChars = remaining - header.length - 60;
+            sections.push(header + body.slice(0, allowedBodyChars) + '\n[...text dokumentu zkrácen kvůli limitu 180 000 znaků...]');
+            usedChars = MAX_CONTEXT_CHARS;
+            break;
+          }
+        }
+      }
+
+      return sections.join('\n');
+    }
+
+    // =========================================================================
+    // 6. KOMUNIKACE S GOOGLE GEMINI REST API
+    // =========================================================================
+    async function callGeminiApi(conversationMessages) {
+      if (!state.apiKey) {
+        throw new Error('Nejprve prosím nastavte svůj Google AI Studio API klíč v menu „⚙️ API & Model“.');
+      }
+
+      const systemPrompt = buildSystemPrompt();
+
+      // Gemini vyžaduje, aby konverzace v `contents` začínala zprávou `user` a neobsahovala prázdné položky
+      const apiContents = [];
+      for (const msg of conversationMessages) {
+        if (msg.isWelcome || msg.isSystemNotice) continue;
+        const role = msg.role === 'model' ? 'model' : 'user';
+        if (apiContents.length === 0 && role !== 'user') continue;
+        apiContents.push({
+          role,
+          parts: [{ text: msg.text }]
+        });
+      }
+
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.model)}:generateContent?key=${encodeURIComponent(state.apiKey)}`;
+
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: systemPrompt }]
+          },
+          contents: apiContents,
+          generationConfig: {
+            temperature: 0.2
+          }
+        })
+      });
+
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const apiErr = payload?.error?.message || `HTTP ${response.status}`;
+        throw new Error(`Chyba Gemini API (${state.model}): ${apiErr}`);
+      }
+
+      const candidateText = payload?.candidates?.[0]?.content?.parts
+        ?.map(p => p.text || '')
+        .join('')
+        .trim();
+
+      if (!candidateText) {
+        throw new Error('Model vrátil prázdnou odpověď (zkontrolujte obsah dotazu nebo kvótu API).');
+      }
+
+      return candidateText;
+    }
+
+    // =========================================================================
+    // 7. INTERAKTIVNÍ DOUČOVÁNÍ AI A CHAT (handleSendMessage, openTeachModal, applyTeachingCorrection)
+    // =========================================================================
+    function addRule(text, source = 'local') {
+      const cleaned = String(text || '').trim();
+      if (!cleaned) return null;
+
+      const existing = state.rules.find(r => normalizeKey(r.text) === normalizeKey(cleaned));
+      if (existing) return existing;
+
+      const newRule = {
+        id: generateId('rule'),
+        text: cleaned,
+        source,
+        createdAt: new Date().toISOString()
+      };
+      state.rules.push(newRule);
+      saveState();
+      renderRules();
+      return newRule;
+    }
+
+    async function handleSendMessage(event) {
+      if (event) event.preventDefault();
+      if (state.isGenerating) return;
+
+      const inputEl = document.getElementById('chatInput');
+      const rawText = (inputEl.value || '').trim();
+      if (!rawText) return;
+
+      // Rozpoznání přímého příkazu pro doučování v chatu
+      const teachRegex = /^(?:učím tě|ucim te|zapamatuj si|pravidlo)\s*:?\s*(.+)$/is;
+      const teachMatch = rawText.match(teachRegex);
+
+      if (teachMatch && teachMatch[1]) {
+        const ruleText = teachMatch[1].trim();
+        addRule(ruleText, 'local');
+
+        state.messages.push({
+          id: generateId('user'),
+          role: 'user',
+          text: rawText,
+          timestamp: new Date().toISOString()
+        });
+        state.messages.push({
+          id: generateId('model'),
+          role: 'model',
+          text: `✅ **Nové pravidlo uloženo do paměti:**\n> ${ruleText}\n\nOdteď se tímto pravidlem budu řídit s nejvyšší prioritou.`,
+          timestamp: new Date().toISOString(),
+          isSystemNotice: true
+        });
+
+        inputEl.value = '';
+        saveState();
+        renderChat();
+        return;
+      }
+
+      // Běžný dotaz na Gemini
+      const userMessage = {
+        id: generateId('user'),
+        role: 'user',
+        text: rawText,
+        timestamp: new Date().toISOString()
+      };
+      state.messages.push(userMessage);
+      inputEl.value = '';
+      saveState();
+      renderChat();
+
+      await generateAndAppendReply();
+    }
+
+    async function generateAndAppendReply() {
+      state.isGenerating = true;
+      updateSendButtonState();
+      renderTypingIndicator(true);
+
+      try {
+        const replyText = await callGeminiApi(state.messages);
+        state.messages.push({
+          id: generateId('model'),
+          role: 'model',
+          text: replyText,
+          model: state.model,
+          timestamp: new Date().toISOString()
+        });
+      } catch (err) {
+        state.messages.push({
+          id: generateId('err'),
+          role: 'model',
+          text: `⚠️ **Nepodařilo se získat odpověď:** ${err.message}`,
+          timestamp: new Date().toISOString(),
+          isError: true,
+          isSystemNotice: true
+        });
+      } finally {
+        state.isGenerating = false;
+        renderTypingIndicator(false);
+        updateSendButtonState();
+        saveState();
+        renderChat();
+      }
+    }
+
+    function openTeachModal(modelMessageId) {
+      const msgIndex = state.messages.findIndex(m => m.id === modelMessageId);
+      if (msgIndex < 0) return;
+
+      // Najdeme předcházející uživatelský dotaz
+      let prevUserQuestion = '(Původní dotaz nenalezen)';
+      for (let i = msgIndex - 1; i >= 0; i--) {
+        if (state.messages[i].role === 'user') {
+          prevUserQuestion = state.messages[i].text;
+          break;
+        }
+      }
+
+      state.teachTargetMessageId = modelMessageId;
+      document.getElementById('teachOriginalQuestion').textContent = prevUserQuestion;
+      document.getElementById('teachRuleInput').value = '';
+      document.getElementById('teachModal').classList.remove('hidden');
+      document.getElementById('teachRuleInput').focus();
+    }
+
+    async function applyTeachingCorrection() {
+      const ruleText = (document.getElementById('teachRuleInput').value || '').trim();
+      if (!ruleText) {
+        alert('Zadejte prosím text opravy nebo nového pravidla.');
+        return;
+      }
+
+      const targetId = state.teachTargetMessageId;
+      const msgIndex = state.messages.findIndex(m => m.id === targetId);
+      document.getElementById('teachModal').classList.add('hidden');
+      state.teachTargetMessageId = null;
+
+      // 1. Uložit nové pravidlo
+      addRule(ruleText, 'local');
+
+      // 2. Smazat chybnou odpověď (a případnou navazující větev), aby se přegenerovala odpověď na původní dotaz
+      if (msgIndex >= 0) {
+        state.messages = state.messages.slice(0, msgIndex);
+      }
+
+      saveState();
+      renderChat();
+
+      // 3. Okamžitě přegenerovat původní dotaz s novým pravidlem v kontextu
+      await generateAndAppendReply();
+    }
+
+    // =========================================================================
+    // 8. GENEROVÁNÍ VZDÁLENÉHO AKTUALIZAČNÍHO BALÍČKU (exportKnowledgeJson)
+    // =========================================================================
+    function exportKnowledgeJson() {
+      const bundle = {
+        app: 'AI Lektor & BLAZE HARMONY (Antigravity Edition)',
+        version: new Date().toISOString().slice(0, 10),
+        updatedAt: new Date().toISOString(),
+        docs: state.docs.map(d => ({
+          id: d.id,
+          title: d.title,
+          category: d.category || 'Manuál',
+          updatedAt: d.updatedAt || new Date().toISOString().slice(0, 10),
+          enabled: d.enabled !== false,
+          content: d.content || ''
+        })),
+        rules: state.rules.map(r => ({
+          id: r.id,
+          text: r.text,
+          source: r.source || 'central',
+          createdAt: r.createdAt
+        }))
+      };
+
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'blaze-harmony-bundle.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // =========================================================================
+    // 9. RENDEROVÁNÍ UI
+    // =========================================================================
+    function renderAll() {
+      document.getElementById('remoteSyncUrl').value = state.syncUrl || DEFAULT_SYNC_URL;
+      document.getElementById('quickModelSelect').value = state.model;
+      document.getElementById('modalModelSelect').value = state.model;
+      renderApiBadge();
+      renderDocsList();
+      renderContextUsage();
+      renderChat();
+      renderRules();
+    }
+
+    function renderApiBadge() {
+      const dot = document.getElementById('apiStatusDot');
+      const text = document.getElementById('apiStatusText');
+      if (state.apiKey && state.apiKey.trim().length > 10) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        text.textContent = `Připraveno (${state.model})`;
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        text.textContent = 'API klíč nenastaven';
+      }
+    }
+
+    function renderContextUsage() {
+      const stats = getActiveContextStats();
+      const pct = Math.min(100, Math.round((stats.effectiveChars / MAX_CONTEXT_CHARS) * 100));
+      const label = document.getElementById('contextUsageLabel');
+      const bar = document.getElementById('contextUsageBar');
+
+      const formattedUsed = stats.rawEnabledChars.toLocaleString('cs-CZ');
+      const formattedMax = MAX_CONTEXT_CHARS.toLocaleString('cs-CZ');
+      label.textContent = stats.isTruncated
+        ? `${formattedUsed} / ${formattedMax} znaků (oříznuto)`
+        : `${formattedUsed} / ${formattedMax} znaků`;
+
+      bar.style.width = `${pct}%`;
+      bar.className = stats.isTruncated
+        ? 'h-full bg-red-500 transition-all duration-300'
+        : pct > 80
+          ? 'h-full bg-amber-500 transition-all duration-300'
+          : 'h-full bg-blaze-500 transition-all duration-300';
+    }
+
+    function renderDocsList() {
+      const list = document.getElementById('docsList');
+      document.getElementById('docsCount').textContent = state.docs.length;
+
+      if (state.docs.length === 0) {
+        list.innerHTML = '<div class="text-xs text-slate-400 text-center py-6">Žádné dokumenty. Použijte vzdálenou synchronizaci.</div>';
+        return;
+      }
+
+      list.innerHTML = state.docs.map(doc => {
+        const charCount = (doc.content || '').length.toLocaleString('cs-CZ');
+        const checkedAttr = doc.enabled ? 'checked' : '';
+        const borderClass = doc.enabled ? 'border-blaze-200 bg-blaze-50/40' : 'border-slate-200 bg-white opacity-75';
+
+        return `
+          <div class="rounded-xl border ${borderClass} p-2.5 transition">
+            <div class="flex items-start gap-2.5">
+              <input
+                type="checkbox"
+                ${checkedAttr}
+                data-doc-toggle="${escapeHtml(doc.id)}"
+                class="mt-1 rounded border-slate-300 text-blaze-600 focus:ring-blaze-500 cursor-pointer"
+              />
+              <div class="flex-1 min-w-0">
+                <div class="text-xs font-semibold text-slate-800 leading-snug break-words">
+                  ${escapeHtml(doc.title)}
+                </div>
+                <div class="flex items-center justify-between gap-2 mt-1 text-[11px] text-slate-500">
+                  <span>${escapeHtml(doc.category || 'Manuál')} • ${charCount} zn.</span>
+                  <button
+                    type="button"
+                    data-doc-preview="${escapeHtml(doc.id)}"
+                    class="text-blaze-600 hover:underline shrink-0"
+                  >
+                    Náhled
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderChat() {
+      const container = document.getElementById('chatMessages');
+      container.innerHTML = state.messages.map(msg => {
+        const isUser = msg.role === 'user';
+
+        if (isUser) {
+          return `
+            <div class="max-w-4xl mx-auto flex justify-end">
+              <div class="bg-slate-800 text-white rounded-2xl rounded-tr-sm px-4 py-3 max-w-[85%] sm:max-w-[75%] text-sm shadow-sm">
+                <div class="whitespace-pre-wrap break-words">${escapeHtml(msg.text)}</div>
+              </div>
+            </div>
+          `;
+        }
+
+        const canTeach = !msg.isWelcome && !msg.isSystemNotice && !msg.isError;
+        const cardStyle = msg.isError
+          ? 'bg-red-50 border-red-200 text-red-900'
+          : 'bg-white border-slate-200 text-slate-800';
+
+        return `
+          <div class="max-w-4xl mx-auto flex justify-start">
+            <div class="border ${cardStyle} rounded-2xl rounded-tl-sm px-4 py-3 max-w-[92%] sm:max-w-[82%] shadow-sm space-y-2">
+              <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-1.5">
+                <span class="text-[11px] font-semibold text-blaze-700 flex items-center gap-1.5">
+                  <span>🔥</span> AI Lektor BLAZE HARMONY
+                  ${msg.model ? `<span class="text-slate-400 font-normal">(${escapeHtml(msg.model)})</span>` : ''}
+                </span>
+                ${canTeach ? `
+                  <button
+                    type="button"
+                    data-teach-id="${escapeHtml(msg.id)}"
+                    class="text-[11px] px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-medium transition"
+                  >
+                    🎓 Opravit / Doučit
+                  </button>
+                ` : ''}
+              </div>
+              <div class="chat-prose text-sm leading-relaxed break-words">
+                ${formatRichText(msg.text)}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function renderTypingIndicator(visible) {
+      const existing = document.getElementById('typingIndicator');
+      if (existing) existing.remove();
+      if (!visible) return;
+
+      const container = document.getElementById('chatMessages');
+      const div = document.createElement('div');
+      div.id = 'typingIndicator';
+      div.className = 'max-w-4xl mx-auto flex justify-start';
+      div.innerHTML = `
+        <div class="bg-white border border-slate-200 rounded-2xl px-4 py-3 text-xs text-slate-500 flex items-center gap-2 shadow-sm">
+          <span class="inline-block w-2 h-2 rounded-full bg-blaze-500 animate-ping"></span>
+          <span>AI Lektor analyzuje dokumentaci (${escapeHtml(state.model)})...</span>
+        </div>
+      `;
+      container.appendChild(div);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function updateSendButtonState() {
+      const btn = document.getElementById('sendBtn');
+      btn.disabled = state.isGenerating;
+      btn.textContent = state.isGenerating ? 'Pracuji...' : 'Odeslat';
+    }
+
+    function renderRules() {
+      document.getElementById('rulesCountBadge').textContent = state.rules.length;
+      const list = document.getElementById('rulesList');
+
+      if (state.rules.length === 0) {
+        list.innerHTML = '<div class="text-xs text-slate-400 text-center py-6">Zatím nejsou uložena žádná vlastní ani centrální pravidla.</div>';
+        return;
+      }
+
+      list.innerHTML = state.rules.map((rule, idx) => {
+        const badge = rule.source === 'remote'
+          ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200">Centrální</span>'
+          : '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">Lokální</span>';
+
+        return `
+          <div class="flex items-start justify-between gap-3 p-3 rounded-lg border border-slate-200 bg-slate-50/70">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-slate-500">#${idx + 1}</span>
+                ${badge}
+              </div>
+              <p class="text-sm text-slate-800">${escapeHtml(rule.text)}</p>
+            </div>
+            <button
+              type="button"
+              data-delete-rule="${escapeHtml(rule.id)}"
+              class="text-xs text-slate-400 hover:text-red-600 px-2 py-1 shrink-0"
+              title="Smazat pravidlo"
+            >
+              🗑️
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openDocPreview(docId) {
+      const doc = state.docs.find(d => d.id === docId);
+      if (!doc) return;
+      document.getElementById('previewDocTitle').textContent = doc.title;
+      document.getElementById('previewDocMeta').textContent =
+        `${doc.category || 'Manuál'} • ${(doc.content || '').length.toLocaleString('cs-CZ')} znaků • Aktualizováno: ${doc.updatedAt || '-'}`;
+      document.getElementById('previewDocContent').textContent = doc.content || '(Dokument neobsahuje text)';
+      document.getElementById('docPreviewModal').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 10. NAPOJENÍ UDÁLOSTÍ (INITIALIZACE)
+    // =========================================================================
+    function bindEvents() {
+      // Mobilní sidebar
+      const sidebar = document.getElementById('leftSidebar');
+      document.getElementById('toggleSidebarBtn').addEventListener('click', () => {
+        sidebar.classList.toggle('-translate-x-full');
+      });
+      document.getElementById('closeSidebarBtn').addEventListener('click', () => {
+        sidebar.classList.add('-translate-x-full');
+      });
+
+      // Vzdálená synchronizace & export
+      document.getElementById('syncRemoteBtn').addEventListener('click', syncBlazeHarmonyRemote);
+      document.getElementById('exportJsonBtn').addEventListener('click', exportKnowledgeJson);
+
+      // Hromadné zaškrtnutí/odškrtnutí dokumentů
+      document.getElementById('selectAllDocsBtn').addEventListener('click', () => {
+        state.docs.forEach(d => { d.enabled = true; });
+        saveState();
+        renderDocsList();
+        renderContextUsage();
+      });
+      document.getElementById('deselectAllDocsBtn').addEventListener('click', () => {
+        state.docs.forEach(d => { d.enabled = false; });
+        saveState();
+        renderDocsList();
+        renderContextUsage();
+      });
+
+      // Delegace událostí v seznamu dokumentů (toggleDoc, náhled)
+      document.getElementById('docsList').addEventListener('change', (e) => {
+        const docId = e.target.getAttribute('data-doc-toggle');
+        if (docId) toggleDoc(docId);
+      });
+      document.getElementById('docsList').addEventListener('click', (e) => {
+        const docId = e.target.getAttribute('data-doc-preview');
+        if (docId) openDocPreview(docId);
+      });
+
+      // Přepínání záložek Chat / Pravidla
+      const chatView = document.getElementById('chatView');
+      const rulesView = document.getElementById('rulesView');
+      const tabChatBtn = document.getElementById('tabChatBtn');
+      const tabRulesBtn = document.getElementById('tabRulesBtn');
+
+      tabChatBtn.addEventListener('click', () => {
+        chatView.classList.remove('hidden');
+        rulesView.classList.add('hidden');
+        tabChatBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-blaze-50 text-blaze-700 border border-blaze-200';
+        tabRulesBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-transparent';
+      });
+      tabRulesBtn.addEventListener('click', () => {
+        rulesView.classList.remove('hidden');
+        chatView.classList.add('hidden');
+        tabRulesBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-blaze-50 text-blaze-700 border border-blaze-200';
+        tabChatBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-transparent';
+      });
+
+      // Výběr modelu
+      document.getElementById('quickModelSelect').addEventListener('change', (e) => {
+        state.model = e.target.value;
+        document.getElementById('modalModelSelect').value = state.model;
+        saveState();
+        renderApiBadge();
+      });
+
+      // Chat formulář a Enter pro odeslání
+      document.getElementById('chatForm').addEventListener('submit', handleSendMessage);
+      document.getElementById('chatInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          handleSendMessage();
+        }
+      });
+
+      // Tlačítko 🎓 Opravit / Doučit v chatu
+      document.getElementById('chatMessages').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-teach-id]');
+        if (btn) {
+          openTeachModal(btn.getAttribute('data-teach-id'));
+        }
+      });
+
+      // Vyčistit chat
+      document.getElementById('clearChatBtn').addEventListener('click', () => {
+        state.messages = [Object.assign({}, WELCOME_MESSAGE, { timestamp: new Date().toISOString() })];
+        saveState();
+        renderChat();
+      });
+
+      // Obnovit výchozí stav aplikace
+      document.getElementById('resetAppBtn').addEventListener('click', () => {
+        if (!confirm('Opravdu chcete vymazat lokální chat, pravidla a vrátit výchozí katalog dokumentů? (API klíč zůstane zachován.)')) {
+          return;
+        }
+        state.docs = JSON.parse(JSON.stringify(BLAZE_OFFICIAL_CATALOG));
+        state.rules = [];
+        state.messages = [Object.assign({}, WELCOME_MESSAGE, { timestamp: new Date().toISOString() })];
+        state.syncUrl = DEFAULT_SYNC_URL;
+        saveState();
+        renderAll();
+      });
+
+      // Správa pravidel
+      document.getElementById('addRuleForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('newRuleInput');
+        if (addRule(input.value, 'local')) {
+          input.value = '';
+        }
+      });
+      document.getElementById('rulesList').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-delete-rule]');
+        if (!btn) return;
+        const ruleId = btn.getAttribute('data-delete-rule');
+        state.rules = state.rules.filter(r => r.id !== ruleId);
+        saveState();
+        renderRules();
+      });
+
+      // Modál: Nastavení API
+      const settingsModal = document.getElementById('settingsModal');
+      document.getElementById('openSettingsBtn').addEventListener('click', () => {
+        document.getElementById('apiKeyInput').value = state.apiKey;
+        document.getElementById('modalModelSelect').value = state.model;
+        settingsModal.classList.remove('hidden');
+      });
+      const closeSettings = () => settingsModal.classList.add('hidden');
+      document.getElementById('closeSettingsBtn').addEventListener('click', closeSettings);
+      document.getElementById('cancelSettingsBtn').addEventListener('click', closeSettings);
+      document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+        state.apiKey = (document.getElementById('apiKeyInput').value || '').trim();
+        state.model = document.getElementById('modalModelSelect').value;
+        document.getElementById('quickModelSelect').value = state.model;
+        saveState();
+        renderApiBadge();
+        closeSettings();
+      });
+
+      // Modál: Doučení
+      const teachModal = document.getElementById('teachModal');
+      const closeTeach = () => {
+        teachModal.classList.add('hidden');
+        state.teachTargetMessageId = null;
+      };
+      document.getElementById('closeTeachBtn').addEventListener('click', closeTeach);
+      document.getElementById('cancelTeachBtn').addEventListener('click', closeTeach);
+      document.getElementById('applyTeachBtn').addEventListener('click', applyTeachingCorrection);
+
+      // Modál: Náhled dokumentu
+      const previewModal = document.getElementById('docPreviewModal');
+      document.getElementById('closePreviewBtn').addEventListener('click', () => {
+        previewModal.classList.add('hidden');
+      });
+      previewModal.addEventListener('click', (e) => {
+        if (e.target === previewModal) previewModal.classList.add('hidden');
+      });
+    }
+
+    // Spuštění aplikace
+    loadState();
+    bindEvents();
+    renderAll();
+  </script>
+</body>
+</html>

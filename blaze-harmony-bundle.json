@@ -1,0 +1,59 @@
+{
+  "app": "AI Lektor & BLAZE HARMONY (Antigravity Edition)",
+  "version": "2026-12-15",
+  "updatedAt": "2026-12-15T08:53:33Z",
+  "docs": [
+    {
+      "id": "catalog-comfort",
+      "title": "BLAZE HARMONY — Řada COMFORT (vzdálený balíček)",
+      "category": "Oficiální katalog",
+      "updatedAt": "2026-12-15",
+      "enabled": true,
+      "content": "ŘADA: BLAZE COMFORT\nZplynovací kotel na kusové dřevo a dřevní brikety.\nKlíčové body pro uvedení do provozu a servis:\n1. Kontrola komínového tahu dle požadavků výrobce a těsnosti přikládacích i popelníkových dvířek.\n2. Ověření funkce mechanické detekce paliva a ochrany proti prohoření.\n3. Správné zapojení směšovacího ventilu ochrany zpátečky a akumulační nádrže.\n4. Nahrajte své oficiální PDF manuály do složky pdfs/ a spusťte build_bundle.py pro naplnění kompletních textů."
+    },
+    {
+      "id": "catalog-green",
+      "title": "BLAZE HARMONY — Řada GREEN (vzdálený balíček)",
+      "category": "Oficiální katalog",
+      "updatedAt": "2026-12-15",
+      "enabled": true,
+      "content": "ŘADA: BLAZE GREEN\nZplynovací kotel na dřevo s optimalizovanou spalovací komorou.\nServisní poznámky:\n- Pravidelně kontrolujte stav trysky, těsnění dvířek a průchodnost kanálů primárního a sekundárního vzduchu.\n- Při snížení výkonu nebo kouřivosti zkontrolujte vlhkost dřeva (doporučeno max. 20 %), čistotu výměníku a spalinových cest."
+    },
+    {
+      "id": "catalog-green-combi",
+      "title": "BLAZE HARMONY — Řada GREEN COMBI (vzdálený balíček)",
+      "category": "Oficiální katalog",
+      "updatedAt": "2026-12-15",
+      "enabled": true,
+      "content": "ŘADA: BLAZE GREEN COMBI\nKombinovaný kotel na kusové dřevo a dřevní pelety s automatickým přechodem.\nServisní poznámky:\n- Kontrola podavače pelet, zásobníku, podtlakového/bezpečnostního spínače a zapalovací spirály.\n- Po dohoření kusového dřeva jednotka přechází na peletový režim dle nastavené teploty spalin a požadavku topného systému."
+    },
+    {
+      "id": "catalog-lambda",
+      "title": "BLAZE HARMONY — Řada LAMBDA (vzdálený balíček)",
+      "category": "Oficiální katalog",
+      "updatedAt": "2026-12-15",
+      "enabled": true,
+      "content": "ŘADA: BLAZE LAMBDA\nZplynovací kotle řízené pomocí širokopásmové lambda sondy.\nServisní poznámky:\n- Lambda sonda automaticky koriguje servopohony primárního a sekundárního vzduchu podle zbytkového O2 ve spalinách.\n- Při servisní prohlídce zkontrolujte usazeniny na lambda sondě (čistěte jemně bez mechanického poškození), kalibraci na čistém vzduchu a chod servopohonů."
+    }
+  ],
+  "rules": [
+    {
+      "id": "central-rule-1",
+      "text": "Při jakémkoli servisním zásahu u kotlů BLAZE HARMONY vždy nejprve ověř bezpečnostní podmínky: odpojení od sítě při práci na elektronice, teplotu spalin a stav akumulační nádrže.",
+      "source": "remote",
+      "createdAt": "2026-12-15T08:53:33Z"
+    },
+    {
+      "id": "central-rule-2",
+      "text": "Pokud konkrétní chybový kód nebo rozměr není uveden v aktivních synchronizovaných dokumentech, hodnotu si nikdy nevymýšlej a upozorni technika na nutnost připojit příslušný PDF manuál.",
+      "source": "remote",
+      "createdAt": "2026-12-15T08:53:33Z"
+    },
+    {
+      "id": "central-rule-3",
+      "text": "U kombinovaných kotlů GREEN COMBI při problémech se zapalováním pelet vždy zkontroluj čistotu hořáku, těsnost dvířek, průchodnost zapalovací patrony a kvalitu/vlhkost pelet.",
+      "source": "remote",
+      "createdAt": "2026-12-15T08:53:33Z"
+    }
+  ]
+}

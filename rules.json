@@ -1,0 +1,14 @@
+[
+  {
+    "id": "central-rule-1",
+    "text": "Při jakémkoli servisním zásahu u kotlů BLAZE HARMONY vždy nejprve ověř bezpečnostní podmínky: odpojení od sítě při práci na elektronice, teplotu spalin a stav akumulační nádrže."
+  },
+  {
+    "id": "central-rule-2",
+    "text": "Pokud konkrétní chybový kód nebo rozměr není uveden v aktivních synchronizovaných dokumentech, hodnotu si nikdy nevymýšlej a upozorni technika na nutnost připojit příslušný PDF manuál."
+  },
+  {
+    "id": "central-rule-3",
+    "text": "U kombinovaných kotlů GREEN COMBI při problémech se zapalováním pelet vždy zkontroluj čistotu hořáku, těsnost dvířek, průchodnost zapalovací patrony a kvalitu/vlhkost pelet."
+  }
+]
