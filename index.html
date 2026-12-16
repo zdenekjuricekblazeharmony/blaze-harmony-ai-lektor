@@ -272,9 +272,9 @@
     </main>
   </div>
 
-  <!-- Patička webu (spravovaná z administrace přes Firestore settings/footer) -->
-  <footer id="siteFooter" class="hidden bg-slate-900 text-slate-300 border-t border-slate-800 px-3 sm:px-5 py-2.5 text-[11px] shrink-0">
-    <div id="siteFooterContent" class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3"></div>
+  <!-- Patička webu (responzivní pro mobil, tablet i PC • spravovaná z administrace přes Firestore settings/footer) -->
+  <footer id="siteFooter" class="hidden bg-slate-900 text-slate-300 border-t border-slate-800 px-3 sm:px-5 py-2 sm:py-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-[11px] leading-snug shrink-0">
+    <div id="siteFooterContent" class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-1.5 md:gap-4 text-center md:text-left"></div>
   </footer>
 
   <!-- MODÁLNÍ OKNO: API klíč a nastavení modelu -->
@@ -1252,11 +1252,11 @@
       }
 
       contentEl.innerHTML = `
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+        <div class="flex flex-col sm:flex-row sm:flex-wrap items-center justify-center md:justify-start gap-x-2 gap-y-0.5 min-w-0">
           ${f.companyName ? `<strong class="text-white font-semibold">${escapeHtml(f.companyName)}</strong>` : ''}
-          ${f.text ? `<span class="text-slate-400">${escapeHtml(f.text)}</span>` : ''}
+          ${f.text ? `<span class="text-slate-400 break-words">${escapeHtml(f.text)}</span>` : ''}
         </div>
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-300">
+        <div class="flex flex-wrap items-center justify-center md:justify-end gap-x-3 gap-y-1 text-slate-300">
           ${contacts.join('')}
           ${f.copyright ? `<span class="text-slate-500">${escapeHtml(f.copyright)}</span>` : ''}
         </div>
@@ -1980,6 +1980,11 @@
         renderAll();
         if (syncText) syncText.textContent = '☁️ Data synchronizována z databáze Firestore';
         if (syncDot) syncDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        // Po dynamickém načtení videí a patičky z Firestore znovu aplikujeme aktivní překlad
+        const currentLang = getActiveLanguage();
+        if (currentLang !== 'cs') {
+          setTimeout(() => applyGoogleTranslateLanguage(currentLang, { silentReload: false }), 350);
+        }
       } catch (err) {
         console.error('Chyba synchronizace z Firestore:', err);
         if (syncText) syncText.textContent = '⚠️ Chyba synchronizace s Firestore (zkusit znovu)';
@@ -2062,9 +2067,40 @@
     });
 
     // =========================================================================
-    // 11. JAZYKOVÉ VERZE (GOOGLE PŘEKLADAČ: CS / PL / EN / DE)
+    // 11. JAZYKOVÉ VERZE (GOOGLE PŘEKLADAČ: CS / PL / EN / DE + PLACEHOLDERY)
     // =========================================================================
     const SUPPORTED_LANGS = ['cs', 'pl', 'en', 'de'];
+
+    const PLACEHOLDER_I18N = {
+      cs: {
+        chatInput: 'Zeptejte se na kotle BLAZE HARMONY, regulátory, obsluhu nebo servis...',
+        videoSearchInput: 'Hledat video návod...',
+        wizardApiKeyInput: 'AIzaSy...'
+      },
+      pl: {
+        chatInput: 'Zapytaj o kotły BLAZE HARMONY, sterowniki, obsługę lub serwis...',
+        videoSearchInput: 'Szukaj poradnika wideo...',
+        wizardApiKeyInput: 'AIzaSy...'
+      },
+      en: {
+        chatInput: 'Ask about BLAZE HARMONY boilers, controllers, operation, or service...',
+        videoSearchInput: 'Search video tutorials...',
+        wizardApiKeyInput: 'AIzaSy...'
+      },
+      de: {
+        chatInput: 'Fragen Sie zu BLAZE HARMONY Kesseln, Reglern, Bedienung oder Service...',
+        videoSearchInput: 'Video-Anleitung suchen...',
+        wizardApiKeyInput: 'AIzaSy...'
+      }
+    };
+
+    function applyPlaceholderTranslations(lang) {
+      const dict = PLACEHOLDER_I18N[lang] || PLACEHOLDER_I18N.cs;
+      Object.entries(dict).forEach(([id, text]) => {
+        const el = document.getElementById(id);
+        if (el) el.placeholder = text;
+      });
+    }
 
     function getActiveLanguage() {
       const m = document.cookie.match(/(?:^|;\s*)googtrans=\/cs\/(cs|pl|en|de)/);
@@ -2082,12 +2118,29 @@
       });
     }
 
-    function applyGoogleTranslateLanguage(lang) {
+    function applyGoogleTranslateLanguage(lang, { silentReload = true } = {}) {
       if (!SUPPORTED_LANGS.includes(lang)) return;
       localStorage.setItem('bh_lektor_lang_v1', lang);
       updateLangButtons(lang);
+      applyPlaceholderTranslations(lang);
 
-      const cookieVal = lang === 'cs' ? '/cs/cs' : `/cs/${lang}`;
+      if (lang === 'cs') {
+        document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; SameSite=Lax';
+        if (location.hostname && location.hostname.includes('.')) {
+          document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=.${location.hostname}; SameSite=Lax`;
+        }
+        const combo = document.querySelector('.goog-te-combo');
+        if (combo) {
+          combo.value = 'cs';
+          combo.dispatchEvent(new Event('change'));
+        }
+        if (silentReload && document.documentElement.classList.contains('translated-ltr')) {
+          location.reload();
+        }
+        return;
+      }
+
+      const cookieVal = `/cs/${lang}`;
       document.cookie = `googtrans=${cookieVal}; path=/; SameSite=Lax`;
       if (location.hostname && location.hostname.includes('.')) {
         document.cookie = `googtrans=${cookieVal}; path=/; domain=.${location.hostname}; SameSite=Lax`;
@@ -2097,8 +2150,7 @@
       if (combo) {
         combo.value = lang;
         combo.dispatchEvent(new Event('change'));
-      } else if (lang !== 'cs') {
-        // Pokud se skript překladače ještě načítá, zkusíme za chvíli přepnout znovu
+      } else {
         setTimeout(() => {
           const retryCombo = document.querySelector('.goog-te-combo');
           if (retryCombo) {
@@ -2115,7 +2167,9 @@
       });
     });
 
-    updateLangButtons(getActiveLanguage());
+    const initialLang = getActiveLanguage();
+    updateLangButtons(initialLang);
+    applyPlaceholderTranslations(initialLang);
 
     window.googleTranslateElementInit = function () {
       if (!window.google?.translate?.TranslateElement) return;

@@ -2332,7 +2332,23 @@
       localStorage.setItem('bh_lektor_lang_v1', lang);
       updateLangButtons(lang);
 
-      const cookieVal = lang === 'cs' ? '/cs/cs' : `/cs/${lang}`;
+      if (lang === 'cs') {
+        document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; SameSite=Lax';
+        if (location.hostname && location.hostname.includes('.')) {
+          document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=.${location.hostname}; SameSite=Lax`;
+        }
+        const combo = document.querySelector('.goog-te-combo');
+        if (combo) {
+          combo.value = 'cs';
+          combo.dispatchEvent(new Event('change'));
+        }
+        if (document.documentElement.classList.contains('translated-ltr')) {
+          location.reload();
+        }
+        return;
+      }
+
+      const cookieVal = `/cs/${lang}`;
       document.cookie = `googtrans=${cookieVal}; path=/; SameSite=Lax`;
       if (location.hostname && location.hostname.includes('.')) {
         document.cookie = `googtrans=${cookieVal}; path=/; domain=.${location.hostname}; SameSite=Lax`;
@@ -2342,7 +2358,7 @@
       if (combo) {
         combo.value = lang;
         combo.dispatchEvent(new Event('change'));
-      } else if (lang !== 'cs') {
+      } else {
         setTimeout(() => {
           const retryCombo = document.querySelector('.goog-te-combo');
           if (retryCombo) {
