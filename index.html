@@ -225,9 +225,9 @@
         <div class="flex items-center gap-2">
           <span class="text-xs text-slate-500 hidden sm:inline">Model:</span>
           <select id="quickModelSelect" class="text-xs border border-slate-300 rounded-lg px-2 py-1 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blaze-500">
-            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
-            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
-            <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+            <option value="gemini-3.5-flash">gemini-3.5-flash</option>
+            <option value="gemini-3.5-pro">gemini-3.5-pro</option>
           </select>
           <button id="clearChatBtn" type="button" class="text-xs px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-600">
             Vyčistit chat
@@ -366,9 +366,9 @@
             Preferovaný model Gemini
           </label>
           <select id="modalModelSelect" class="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blaze-500">
-            <option value="gemini-2.5-flash">gemini-2.5-flash (doporučený, rychlý)</option>
-            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (úsporný)</option>
-            <option value="gemini-2.5-pro">gemini-2.5-pro (složitá diagnostika)</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (doporučený, rychlý a zdarma)</option>
+            <option value="gemini-3.5-flash">gemini-3.5-flash (pokročilé uvažování)</option>
+            <option value="gemini-3.5-pro">gemini-3.5-pro (složitá diagnostika)</option>
           </select>
         </div>
       </div>
@@ -588,7 +588,8 @@
     // =========================================================================
     const MAX_CONTEXT_CHARS = 180000;
     const DEFAULT_SYNC_URL = './blaze-harmony-bundle.json';
-    const ALLOWED_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro'];
+    const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+    let ALLOWED_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.5-pro'];
 
     const STORAGE_KEYS = {
       DOCS: 'bh_lektor_docs_v1',
@@ -696,7 +697,7 @@
       videoSearchQuery: '',
       viewerRole: 'customer',
       messages: [],
-      model: 'gemini-2.5-flash',
+      model: DEFAULT_MODEL,
       apiKey: '',
       syncUrl: DEFAULT_SYNC_URL,
       isGenerating: false,
@@ -732,7 +733,8 @@
         ? savedMessages
         : [Object.assign({}, WELCOME_MESSAGE, { timestamp: new Date().toISOString() })];
 
-      state.model = ALLOWED_MODELS.includes(savedModel) ? savedModel : 'gemini-2.5-flash';
+      // Automatická migrace ze zastaralých modelů (např. gemini-2.5-flash) na aktuální gemini-3.5-flash-lite
+      state.model = (savedModel && ALLOWED_MODELS.includes(savedModel)) ? savedModel : DEFAULT_MODEL;
       state.apiKey = savedApiKey || '';
       state.syncUrl = savedSyncUrl || DEFAULT_SYNC_URL;
 
@@ -1043,6 +1045,12 @@
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         const apiErr = payload?.error?.message || `HTTP ${response.status}`;
+        if (state.model !== DEFAULT_MODEL && /no longer available|not found/i.test(apiErr)) {
+          state.model = DEFAULT_MODEL;
+          saveState();
+          renderAll();
+          return callGeminiApi(conversationMessages);
+        }
         throw new Error(`Chyba Gemini API (${state.model}): ${apiErr}`);
       }
 
@@ -1364,6 +1372,7 @@
 
         state.apiKey = key;
         saveState();
+        await refreshAvailableModels(key);
         renderApiBadge();
 
         fb.textContent = '✅ Klíč byl úspěšně ověřen a uložen! Nyní se můžete ptát AI Lektora.';
@@ -2003,10 +2012,69 @@
       }
     }
 
+    async function refreshAvailableModels(apiKey) {
+      if (!apiKey) return;
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const liveModels = (data.models || [])
+          .filter(m =>
+            Array.isArray(m.supportedGenerationMethods) &&
+            m.supportedGenerationMethods.includes('generateContent') &&
+            typeof m.name === 'string' &&
+            /^models\/gemini-(?:3|4|2\.5)/i.test(m.name) &&
+            !/embedding|imagen|tts|audio|robotics|computer-use|image/i.test(m.name)
+          )
+          .map(m => m.name.replace(/^models\//, ''));
+
+        if (liveModels.length === 0) return;
+
+        // Seřadit s prioritou gemini-3.5-flash-lite a novějších flash modelů
+        const preferredOrder = [
+          'gemini-3.5-flash-lite',
+          'gemini-3.5-flash',
+          'gemini-3.5-pro',
+          'gemini-3-flash-preview',
+          'gemini-3-pro-preview'
+        ];
+        const sorted = Array.from(new Set(liveModels)).sort((a, b) => {
+          const ia = preferredOrder.indexOf(a);
+          const ib = preferredOrder.indexOf(b);
+          if (ia !== -1 || ib !== -1) {
+            return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+          }
+          return b.localeCompare(a);
+        });
+
+        ALLOWED_MODELS = sorted;
+        const quickSel = document.getElementById('quickModelSelect');
+        const modalSel = document.getElementById('modalModelSelect');
+        const optionsHtml = sorted.map(m =>
+          `<option value="${escapeHtml(m)}">${escapeHtml(m)}${m === DEFAULT_MODEL ? ' (doporučený)' : ''}</option>`
+        ).join('');
+        quickSel.innerHTML = optionsHtml;
+        modalSel.innerHTML = optionsHtml;
+
+        if (!sorted.includes(state.model)) {
+          state.model = sorted.includes(DEFAULT_MODEL) ? DEFAULT_MODEL : sorted[0];
+          saveState();
+        }
+        quickSel.value = state.model;
+        modalSel.value = state.model;
+        renderApiBadge();
+      } catch (err) {
+        console.warn('Nepodařilo se načíst seznam dostupných modelů Gemini:', err);
+      }
+    }
+
     // Spuštění aplikace + automatické načtení aktuálních PDF návodů z Firestore
     loadState();
     bindEvents();
     renderAll();
+    if (state.apiKey) {
+      refreshAvailableModels(state.apiKey);
+    }
 
     // Automatické otevření průvodce při první návštěvě bez API klíče
     if (!state.apiKey && !sessionStorage.getItem('bh_wizard_dismissed')) {
