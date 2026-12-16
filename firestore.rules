@@ -33,6 +33,21 @@ rules_version = '2';
 //   - enabled: bool (required) - Whether manual is active in AI Lektor context
 //   - visibility: string (required, enum: 'public' | 'technician') - Access visibility tier
 //   - updatedAt: string (required, ISO 8601 date/datetime, 10..64 chars) - Last update date/time
+//   - boilerId: string (optional, 0..128 chars) - Linked boiler/accessory identifier
+//   - boilerName: string (optional, 0..150 chars) - Linked boiler/accessory display name
+//   - fileName: string (optional, 0..255 chars) - Source PDF file name
+//   - pageCount: int (optional, 0..5000) - Source PDF page count
+//
+// Collection: boilers
+// Document ID: {boilerId}
+// Fields:
+//   - id: string (required, immutable, 1..128 chars) - Boiler or accessory identifier
+//   - name: string (required, 1..150 chars) - Boiler or accessory name
+//   - kind: string (required, enum: 'boiler' | 'accessory') - Catalog item kind
+//   - series: string (required, 1..80 chars) - Product series
+//   - description: string (required, 0..500 chars) - Short description
+//   - createdAt: string (required, immutable, ISO 8601 date/datetime, 10..64 chars) - Creation date/time
+//   - updatedAt: string (required, ISO 8601 date/datetime, 10..64 chars) - Last update date/time
 //
 // Collection: rules
 // Document ID: {ruleId}
@@ -98,6 +113,11 @@ service cloud.firestore {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
+    // Validate optional string field (when present, must be a string within length bounds)
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) || validStringLength(data[field], minLen, maxLen);
+    }
+
     // Validate email format with bounded length
     function isValidEmail(email) {
       return email is string &&
@@ -141,7 +161,7 @@ service cloud.firestore {
 
     function isValidDoc(data) {
       return hasRequiredFields(data, ['id', 'title', 'category', 'content', 'enabled', 'visibility', 'updatedAt']) &&
-        hasOnlyAllowedFields(data, ['id', 'title', 'category', 'content', 'enabled', 'visibility', 'updatedAt']) &&
+        hasOnlyAllowedFields(data, ['id', 'title', 'category', 'content', 'enabled', 'visibility', 'updatedAt', 'boilerId', 'boilerName', 'fileName', 'pageCount']) &&
         validStringLength(data.id, 1, 128) &&
         validStringLength(data.title, 1, 200) &&
         validStringLength(data.category, 1, 100) &&
@@ -149,6 +169,23 @@ service cloud.firestore {
         data.enabled is bool &&
         data.visibility is string &&
         data.visibility in ['public', 'technician'] &&
+        isValidDateString(data.updatedAt) &&
+        isValidOptionalString(data, 'boilerId', 0, 128) &&
+        isValidOptionalString(data, 'boilerName', 0, 150) &&
+        isValidOptionalString(data, 'fileName', 0, 255) &&
+        (!('pageCount' in data) || (data.pageCount is int && data.pageCount >= 0 && data.pageCount <= 5000));
+    }
+
+    function isValidBoiler(data) {
+      return hasRequiredFields(data, ['id', 'name', 'kind', 'series', 'description', 'createdAt', 'updatedAt']) &&
+        hasOnlyAllowedFields(data, ['id', 'name', 'kind', 'series', 'description', 'createdAt', 'updatedAt']) &&
+        validStringLength(data.id, 1, 128) &&
+        validStringLength(data.name, 1, 150) &&
+        data.kind is string &&
+        data.kind in ['boiler', 'accessory'] &&
+        validStringLength(data.series, 1, 80) &&
+        validStringLength(data.description, 0, 500) &&
+        isValidDateString(data.createdAt) &&
         isValidDateString(data.updatedAt);
     }
 
@@ -220,6 +257,19 @@ service cloud.firestore {
       allow create: if isAdmin() && isValidRule(request.resource.data);
       allow update: if isAdmin() &&
         isValidRule(request.resource.data) &&
+        areImmutableFieldsUnchanged(['id', 'createdAt']);
+      allow delete: if isAdmin();
+    }
+
+    // Boiler types and accessories catalog for AI Lektor
+    match /boilers/{boilerId} {
+      // Public catalog readable by customers, technicians, and admins
+      allow read: if true;
+
+      // Only admins can create, update, or delete boiler/accessory entries
+      allow create: if isAdmin() && isValidBoiler(request.resource.data);
+      allow update: if isAdmin() &&
+        isValidBoiler(request.resource.data) &&
         areImmutableFieldsUnchanged(['id', 'createdAt']);
       allow delete: if isAdmin();
     }

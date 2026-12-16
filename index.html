@@ -387,6 +387,7 @@
 
   <script type="module">
     import { auth, db } from './firebase-config.js';
+    import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
     import {
       collection,
       doc,
@@ -1260,7 +1261,7 @@
 
       // Vzdálená synchronizace & export
       document.getElementById('syncRemoteBtn').addEventListener('click', syncBlazeHarmonyRemote);
-      document.getElementById('syncFirestoreBtn').addEventListener('click', syncFromFirestore);
+      document.getElementById('syncFirestoreBtn').addEventListener('click', () => syncFromFirestore({ silent: false }));
       document.getElementById('exportJsonBtn').addEventListener('click', exportKnowledgeJson);
 
       // Hromadné zaškrtnutí/odškrtnutí dokumentů
@@ -1407,13 +1408,15 @@
       });
     }
 
-    async function syncFromFirestore() {
+    async function syncFromFirestore({ silent = false } = {}) {
       const btn = document.getElementById('syncFirestoreBtn');
       const statusMsg = document.getElementById('syncStatusMsg');
-      btn.disabled = true;
-      btn.textContent = 'Načítám z Firestore...';
-      statusMsg.textContent = 'Připojuji se k Cloud Firestore...';
-      statusMsg.className = 'text-[11px] text-slate-500 mt-1.5';
+      if (!silent) {
+        btn.disabled = true;
+        btn.textContent = 'Načítám z Firestore...';
+        statusMsg.textContent = 'Připojuji se k Cloud Firestore...';
+        statusMsg.className = 'text-[11px] text-slate-500 mt-1.5';
+      }
 
       try {
         let canReadInternal = false;
@@ -1502,22 +1505,34 @@
 
         saveState();
         renderAll();
-        statusMsg.textContent = `Firestore synchronizován: +${addedDocs} nových, ${updatedDocs} akt. dok., +${mergedRules} pravidel.`;
-        statusMsg.className = 'text-[11px] text-emerald-700 mt-1.5 font-medium';
+        if (!silent || addedDocs > 0 || updatedDocs > 0 || mergedRules > 0) {
+          statusMsg.textContent = `Firestore synchronizován: +${addedDocs} nových, ${updatedDocs} akt. dok., +${mergedRules} pravidel.`;
+          statusMsg.className = 'text-[11px] text-emerald-700 mt-1.5 font-medium';
+        }
       } catch (err) {
         console.error('Chyba synchronizace z Firestore:', err);
-        statusMsg.textContent = `Chyba Firestore: ${err.message}`;
-        statusMsg.className = 'text-[11px] text-red-600 mt-1.5';
+        if (!silent) {
+          statusMsg.textContent = `Chyba Firestore: ${err.message}`;
+          statusMsg.className = 'text-[11px] text-red-600 mt-1.5';
+        }
       } finally {
         btn.disabled = false;
         btn.innerHTML = '<span>☁️</span> Synchronizovat z Firebase Firestore';
       }
     }
 
-    // Spuštění aplikace
+    // Spuštění aplikace + automatické načtení aktuálních PDF návodů z Firestore
     loadState();
     bindEvents();
     renderAll();
+
+    let initialFirestoreSynced = false;
+    onAuthStateChanged(auth, () => {
+      if (!initialFirestoreSynced) {
+        initialFirestoreSynced = true;
+        syncFromFirestore({ silent: true });
+      }
+    });
   </script>
 </body>
 </html>

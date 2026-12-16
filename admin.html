@@ -158,7 +158,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button id="importBundleBtn" type="button" class="text-xs px-3 py-1.5 rounded-lg bg-blaze-50 hover:bg-blaze-100 text-blaze-700 border border-blaze-200 font-medium transition">
-            📥 Importovat výchozí blaze-harmony-bundle.json do Firestore
+            📥 Importovat výchozí JSON balíček
           </button>
           <button id="refreshFirestoreBtn" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700">
             🔄 Obnovit z Firestore
@@ -170,8 +170,11 @@
 
       <!-- Záložky -->
       <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
-        <button data-tab="docs" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-blaze-600 text-white">
-          📄 Dokumenty a manuály (<span id="countDocs">0</span>)
+        <button data-tab="boilers" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-blaze-600 text-white">
+          🔥 Kotle, příslušenství &amp; PDF návody (<span id="countBoilers">0</span>)
+        </button>
+        <button data-tab="docs" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">
+          📄 Všechny dokumenty (<span id="countDocs">0</span>)
         </button>
         <button data-tab="rules" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">
           📋 Pravidla AI Lektora (<span id="countRules">0</span>)
@@ -181,10 +184,123 @@
         </button>
       </div>
 
-      <!-- ZÁLOŽKA 1: DOKUMENTY -->
-      <div id="tabPanelDocs" class="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-5">
+      <!-- ZÁLOŽKA 0 (HLAVNÍ): KOTLE, PŘÍSLUŠENSTVÍ & PDF NÁVODY -->
+      <div id="tabPanelBoilers" class="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-5">
+        <!-- Levý panel: seznam kotlů/příslušenství + plusové tlačítko -->
         <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3 h-fit">
-          <h3 id="docFormTitle" class="text-sm font-semibold text-slate-900">Přidat / upravit dokument</h3>
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-semibold text-slate-900">Typy kotlů a příslušenství</h3>
+              <p class="text-[11px] text-slate-500">Vyberte položku a nahrajte k ní PDF návody</p>
+            </div>
+            <button
+              id="openAddBoilerModalBtn"
+              type="button"
+              title="Vytvořit nový typ kotle nebo příslušenství"
+              class="w-9 h-9 rounded-xl bg-blaze-600 hover:bg-blaze-700 text-white text-xl font-bold flex items-center justify-center shadow-sm transition shrink-0"
+            >
+              +
+            </button>
+          </div>
+
+          <button
+            id="openAddBoilerWideBtn"
+            type="button"
+            class="w-full py-2 px-3 rounded-xl border-2 border-dashed border-blaze-300 bg-blaze-50/60 hover:bg-blaze-50 text-blaze-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+          >
+            <span class="text-base leading-none">＋</span> Přidat typ kotle nebo příslušenství
+          </button>
+
+          <div id="boilersList" class="space-y-2 pt-1"></div>
+        </div>
+
+        <!-- Pravý panel: detail vybraného kotle a nahrávání PDF -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <div id="noBoilerSelectedState" class="py-12 text-center space-y-3">
+            <div class="text-4xl">🔥</div>
+            <h3 class="text-sm font-semibold text-slate-800">Vyberte nebo vytvořte typ kotle / příslušenství</h3>
+            <p class="text-xs text-slate-500 max-w-md mx-auto">
+              Kliknutím na tlačítko <strong>＋</strong> vlevo vytvoříte kartu pro konkrétní typ kotle (např. <em>BLAZE COMFORT 25</em>, <em>BLAZE GREEN COMBI</em>) nebo příslušenství (např. <em>Akumulační nádrž</em>, <em>Lambda sonda</em>) a poté k ní nahrajete PDF návody, ze kterých bude AI automaticky čerpat odpovědi pro topenáře i zákazníky.
+            </p>
+          </div>
+
+          <div id="boilerDetailPanel" class="hidden space-y-5">
+            <!-- Hlavička vybraného kotle -->
+            <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2">
+                  <span id="detailBoilerKindBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full"></span>
+                  <span id="detailBoilerSeriesBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200"></span>
+                </div>
+                <h3 id="detailBoilerName" class="text-lg font-semibold text-slate-900"></h3>
+                <p id="detailBoilerDesc" class="text-xs text-slate-500"></p>
+              </div>
+              <button
+                id="deleteSelectedBoilerBtn"
+                type="button"
+                class="text-xs px-3 py-1.5 rounded-lg border border-red-200 text-red-700 bg-red-50 hover:bg-red-100"
+              >
+                Smazat typ
+              </button>
+            </div>
+
+            <!-- PDF upload box -->
+            <div class="rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 space-y-3" id="pdfDropZone">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h4 class="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+                    <span>📑</span> Nahrát PDF návod k vybranému kotli / příslušenství
+                  </h4>
+                  <p class="text-[11px] text-slate-500">
+                    Text z PDF se automaticky vytěží přímo v prohlížeči a uloží do Firestore pro AI Lektora.
+                  </p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <label for="pdfVisibilitySelect" class="text-xs font-medium text-slate-700">Přístup:</label>
+                  <select id="pdfVisibilitySelect" class="text-xs px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
+                    <option value="public">Zákazníci i topenáři (public)</option>
+                    <option value="technician">Pouze topenáři (technician)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-3 pt-1">
+                <label class="cursor-pointer inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blaze-600 hover:bg-blaze-700 text-white text-xs font-semibold shadow-sm transition">
+                  <span class="text-base leading-none">＋</span> Vybrat PDF soubor(y)
+                  <input id="pdfFileInput" type="file" accept=".pdf,application/pdf" multiple class="hidden" />
+                </label>
+                <span class="text-[11px] text-slate-500">nebo přetáhněte PDF soubory přímo do tohoto rámečku</span>
+              </div>
+
+              <!-- Progress extrakce -->
+              <div id="pdfProgressBox" class="hidden rounded-lg bg-white border border-blaze-200 p-3 space-y-1.5">
+                <div class="flex justify-between text-xs font-medium text-slate-700">
+                  <span id="pdfProgressText">Zpracovávám PDF...</span>
+                  <span id="pdfProgressPct">0%</span>
+                </div>
+                <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div id="pdfProgressBar" class="h-full bg-blaze-500 transition-all duration-200" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Seznam PDF návodů pro vybraný kotel -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Nahrané PDF návody pro tuto položku (<span id="detailPdfCount">0</span>)
+                </h4>
+              </div>
+              <div id="detailBoilerDocsList" class="space-y-2.5"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ZÁLOŽKA 1: VŠECHNY DOKUMENTY (RUČNÍ EDITACE) -->
+      <div id="tabPanelDocs" class="hidden grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-5">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3 h-fit">
+          <h3 id="docFormTitle" class="text-sm font-semibold text-slate-900">Přidat / upravit textový dokument</h3>
           <form id="docForm" class="space-y-3">
             <input id="docEditMode" type="hidden" value="create" />
             <div>
@@ -228,7 +344,7 @@
         </div>
 
         <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
-          <h3 class="text-sm font-semibold text-slate-900">Dokumenty uložené ve Firestore</h3>
+          <h3 class="text-sm font-semibold text-slate-900">Všechny dokumenty uložené ve Firestore</h3>
           <div id="firestoreDocsList" class="space-y-2.5"></div>
         </div>
       </div>
@@ -313,6 +429,98 @@
     </section>
   </main>
 
+  <!-- MODÁL: Přidat typ kotle / příslušenství (+) -->
+  <div id="addBoilerModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4 border border-slate-200">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-slate-900">＋ Nový typ kotle / příslušenství</h3>
+        <button id="closeAddBoilerModalBtn" type="button" class="text-slate-400 hover:text-slate-700 text-lg">✕</button>
+      </div>
+
+      <form id="addBoilerForm" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Druh položky</label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-300 cursor-pointer has-[:checked]:border-blaze-500 has-[:checked]:bg-blaze-50">
+              <input type="radio" name="boilerKind" value="boiler" checked class="text-blaze-600" />
+              <span class="text-xs font-medium">🔥 Typ kotle</span>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-300 cursor-pointer has-[:checked]:border-blaze-500 has-[:checked]:bg-blaze-50">
+              <input type="radio" name="boilerKind" value="accessory" class="text-blaze-600" />
+              <span class="text-xs font-medium">🔧 Příslušenství</span>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label for="boilerNameInput" class="block text-xs font-medium text-slate-700 mb-1">Název kotle / příslušenství</label>
+          <input
+            id="boilerNameInput"
+            type="text"
+            required
+            placeholder="Např. BLAZE COMFORT 25 nebo Akumulační nádrž"
+            class="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500"
+          />
+        </div>
+
+        <div>
+          <label for="boilerSeriesInput" class="block text-xs font-medium text-slate-700 mb-1">Řada / skupina</label>
+          <input
+            id="boilerSeriesInput"
+            type="text"
+            required
+            list="boilerSeriesSuggestions"
+            placeholder="Např. COMFORT, GREEN, GREEN COMBI, LAMBDA, Příslušenství"
+            class="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500"
+          />
+          <datalist id="boilerSeriesSuggestions">
+            <option value="COMFORT"></option>
+            <option value="GREEN"></option>
+            <option value="GREEN COMBI"></option>
+            <option value="LAMBDA"></option>
+            <option value="PRAKTIK"></option>
+            <option value="Příslušenství"></option>
+          </datalist>
+        </div>
+
+        <div>
+          <label for="boilerDescInput" class="block text-xs font-medium text-slate-700 mb-1">Krátký popis (volitelné)</label>
+          <textarea
+            id="boilerDescInput"
+            rows="2"
+            placeholder="Např. Zplynovací kotel na dřevo 25 kW — návod k obsluze, instalaci a servisu"
+            class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500"
+          ></textarea>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="cancelAddBoilerBtn" type="button" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50">
+            Zrušit
+          </button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-blaze-600 hover:bg-blaze-700 text-white text-xs font-semibold">
+            Vytvořit položku
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODÁL: Náhled extrahovaného PDF textu -->
+  <div id="previewDocModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-3xl w-full max-h-[85vh] flex flex-col border border-slate-200">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 id="previewModalTitle" class="text-base font-semibold text-slate-900">Náhled návodu</h3>
+          <p id="previewModalMeta" class="text-xs text-slate-500"></p>
+        </div>
+        <button id="closePreviewModalBtn" type="button" class="text-slate-400 hover:text-slate-700 text-lg">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto flex-1">
+        <pre id="previewModalContent" class="text-xs text-slate-700 whitespace-pre-wrap font-mono leading-relaxed"></pre>
+      </div>
+    </div>
+  </div>
+
   <script type="module">
     import { auth, db } from './firebase-config.js';
     import {
@@ -329,9 +537,25 @@
       deleteDoc
     } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 
+    const MAX_DOC_CONTENT_CHARS = 190000;
+    let pdfjsLibPromise = null;
+
+    async function loadPdfJs() {
+      if (!pdfjsLibPromise) {
+        pdfjsLibPromise = import('https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.402/build/pdf.min.mjs')
+          .then((lib) => {
+            lib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.402/build/pdf.worker.min.mjs';
+            return lib;
+          });
+      }
+      return pdfjsLibPromise;
+    }
+
     const state = {
       user: null,
       isAdmin: false,
+      boilers: [],
+      selectedBoilerId: null,
       docs: [],
       rules: [],
       users: []
@@ -344,6 +568,16 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+    }
+
+    function slugify(text) {
+      return String(text || '')
+        .normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 80) || `item-${Date.now()}`;
     }
 
     function showNotice(message, type = 'success') {
@@ -374,8 +608,7 @@
       document.getElementById('logoutBtn').classList.remove('hidden');
 
       try {
-        const adminRef = doc(db, 'admins', user.uid);
-        const adminSnap = await getDoc(adminRef);
+        const adminSnap = await getDoc(doc(db, 'admins', user.uid));
         state.isAdmin = adminSnap.exists() && adminSnap.data()?.role === 'admin';
       } catch (err) {
         console.error('Chyba při ověření admins/{uid}:', err);
@@ -404,15 +637,28 @@
 
     async function loadAllCollections() {
       try {
-        const [docsSnap, rulesSnap, usersSnap] = await Promise.all([
+        const [boilersSnap, docsSnap, rulesSnap, usersSnap] = await Promise.all([
+          getDocs(collection(db, 'boilers')),
           getDocs(collection(db, 'docs')),
           getDocs(collection(db, 'rules')),
           getDocs(collection(db, 'users'))
         ]);
 
-        state.docs = docsSnap.docs.map(d => d.data());
+        state.boilers = boilersSnap.docs
+          .map(d => d.data())
+          .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'cs'));
+        state.docs = docsSnap.docs
+          .map(d => d.data())
+          .sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'cs'));
         state.rules = rulesSnap.docs.map(d => d.data());
         state.users = usersSnap.docs.map(d => ({ uid: d.id, ...d.data() }));
+
+        if (state.selectedBoilerId && !state.boilers.some(b => b.id === state.selectedBoilerId)) {
+          state.selectedBoilerId = null;
+        }
+        if (!state.selectedBoilerId && state.boilers.length > 0) {
+          state.selectedBoilerId = state.boilers[0].id;
+        }
 
         renderDashboard();
       } catch (err) {
@@ -420,20 +666,143 @@
       }
     }
 
+    function renderBoilersSection() {
+      document.getElementById('countBoilers').textContent = state.boilers.length;
+      const list = document.getElementById('boilersList');
+
+      if (state.boilers.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">Zatím jste nevytvořili žádný typ kotle ani příslušenství. Klikněte na tlačítko <strong>＋</strong> výše.</p>';
+      } else {
+        list.innerHTML = state.boilers.map(b => {
+          const pdfCount = state.docs.filter(d => d.boilerId === b.id).length;
+          const isSelected = b.id === state.selectedBoilerId;
+          const icon = b.kind === 'accessory' ? '🔧' : '🔥';
+          const activeClass = isSelected
+            ? 'border-blaze-500 bg-blaze-50 ring-1 ring-blaze-400'
+            : 'border-slate-200 bg-white hover:bg-slate-50';
+
+          return `
+            <button
+              type="button"
+              data-select-boiler="${escapeHtml(b.id)}"
+              class="w-full text-left rounded-xl border ${activeClass} p-3 transition flex items-start justify-between gap-2"
+            >
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
+                  <span>${icon}</span>
+                  <span class="truncate">${escapeHtml(b.name)}</span>
+                </div>
+                <div class="text-[11px] text-slate-500 mt-0.5">
+                  ${escapeHtml(b.series)} • ${b.kind === 'accessory' ? 'Příslušenství' : 'Kotel'}
+                </div>
+              </div>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
+                ${pdfCount} PDF
+              </span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      const selected = state.boilers.find(b => b.id === state.selectedBoilerId);
+      const emptyState = document.getElementById('noBoilerSelectedState');
+      const detailPanel = document.getElementById('boilerDetailPanel');
+
+      if (!selected) {
+        emptyState.classList.remove('hidden');
+        detailPanel.classList.add('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      detailPanel.classList.remove('hidden');
+
+      const kindBadge = document.getElementById('detailBoilerKindBadge');
+      if (selected.kind === 'accessory') {
+        kindBadge.textContent = '🔧 Příslušenství kotle';
+        kindBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200';
+      } else {
+        kindBadge.textContent = '🔥 Typ kotle';
+        kindBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blaze-50 text-blaze-700 border border-blaze-200';
+      }
+
+      document.getElementById('detailBoilerSeriesBadge').textContent = `Řada: ${selected.series}`;
+      document.getElementById('detailBoilerName').textContent = selected.name;
+      document.getElementById('detailBoilerDesc').textContent = selected.description || 'Bez doplňujícího popisu.';
+
+      const boilerDocs = state.docs.filter(d => d.boilerId === selected.id);
+      document.getElementById('detailPdfCount').textContent = boilerDocs.length;
+
+      const docsContainer = document.getElementById('detailBoilerDocsList');
+      if (boilerDocs.length === 0) {
+        docsContainer.innerHTML = '<p class="text-xs text-slate-400 text-center py-6 border border-slate-200 rounded-xl bg-slate-50/40">K této položce zatím nejsou nahrané žádné PDF návody. Nahrajte první PDF výše.</p>';
+      } else {
+        docsContainer.innerHTML = boilerDocs.map(d => {
+          const pages = typeof d.pageCount === 'number' && d.pageCount > 0 ? `${d.pageCount} stran • ` : '';
+          const chars = (d.content || '').length.toLocaleString('cs-CZ');
+          const visClass = d.visibility === 'public'
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            : 'bg-amber-50 text-amber-700 border-amber-200';
+          const visLabel = d.visibility === 'public' ? 'Zákazníci + topenáři' : 'Jen topenáři';
+
+          return `
+            <div class="rounded-xl border border-slate-200 p-3 bg-slate-50/50 flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0 space-y-1">
+                <div class="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
+                  <span>📄</span>
+                  <span class="break-words">${escapeHtml(d.title)}</span>
+                </div>
+                <div class="text-[11px] text-slate-500">
+                  ${d.fileName ? `Soubor: <code>${escapeHtml(d.fileName)}</code> • ` : ''}${pages}${chars} znaků • Aktualizováno: ${escapeHtml(d.updatedAt || '-')}
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  data-toggle-vis="${escapeHtml(d.id)}"
+                  class="text-[11px] px-2 py-1 rounded-lg border ${visClass} font-medium hover:opacity-80"
+                  title="Kliknutím přepnete přístupnost (public / technician)"
+                >
+                  ${visLabel}
+                </button>
+                <button
+                  type="button"
+                  data-preview-doc="${escapeHtml(d.id)}"
+                  class="text-xs px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700"
+                >
+                  Náhled textu
+                </button>
+                <button
+                  type="button"
+                  data-del-doc="${escapeHtml(d.id)}"
+                  class="text-xs px-2.5 py-1 rounded-lg border border-red-200 text-red-700 bg-red-50 hover:bg-red-100"
+                >
+                  Smazat
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
     function renderDashboard() {
+      renderBoilersSection();
       document.getElementById('countDocs').textContent = state.docs.length;
       document.getElementById('countRules').textContent = state.rules.length;
       document.getElementById('countUsers').textContent = state.users.length;
 
       const docsList = document.getElementById('firestoreDocsList');
       docsList.innerHTML = state.docs.length === 0
-        ? '<p class="text-xs text-slate-400 py-6 text-center">V kolekci docs zatím nejsou žádné dokumenty. Použijte formulář vlevo nebo importujte JSON balíček.</p>'
+        ? '<p class="text-xs text-slate-400 py-6 text-center">V kolekci docs zatím nejsou žádné dokumenty.</p>'
         : state.docs.map(d => `
           <div class="rounded-xl border border-slate-200 p-3 space-y-1.5 bg-slate-50/50">
             <div class="flex items-start justify-between gap-2">
               <div>
                 <div class="text-xs font-semibold text-slate-900">${escapeHtml(d.title)}</div>
-                <div class="text-[11px] text-slate-500 font-mono">ID: ${escapeHtml(d.id)} • ${escapeHtml(d.category)} • ${(d.content || '').length} zn.</div>
+                <div class="text-[11px] text-slate-500 font-mono">
+                  ID: ${escapeHtml(d.id)} • ${escapeHtml(d.category)} • ${(d.content || '').length.toLocaleString('cs-CZ')} zn.
+                </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 <span class="text-[10px] px-2 py-0.5 rounded-full border ${d.visibility === 'public' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}">
@@ -475,6 +844,129 @@
             <button type="button" data-del-user="${escapeHtml(u.uid)}" class="text-xs px-2 py-1 rounded border border-red-200 text-red-700 bg-red-50 hover:bg-red-100">Odebrat</button>
           </div>
         `).join('');
+    }
+
+    // Extrakce textu z PDF v prohlížeči přes PDF.js a uložení do Firestore
+    async function handlePdfFilesUpload(fileList) {
+      const selectedBoiler = state.boilers.find(b => b.id === state.selectedBoilerId);
+      if (!selectedBoiler) {
+        showNotice('Nejprve prosím vyberte typ kotle nebo příslušenství.', 'error');
+        return;
+      }
+
+      const files = Array.from(fileList || []).filter(f =>
+        f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')
+      );
+      if (files.length === 0) {
+        showNotice('Vyberte prosím alespoň jeden soubor ve formátu PDF (.pdf).', 'error');
+        return;
+      }
+
+      const progressBox = document.getElementById('pdfProgressBox');
+      const progressText = document.getElementById('pdfProgressText');
+      const progressPct = document.getElementById('pdfProgressPct');
+      const progressBar = document.getElementById('pdfProgressBar');
+      const visibility = document.getElementById('pdfVisibilitySelect').value;
+
+      progressBox.classList.remove('hidden');
+
+      try {
+        progressText.textContent = 'Načítám PDF.js modul...';
+        progressPct.textContent = '5%';
+        progressBar.style.width = '5%';
+
+        const pdfjsLib = await loadPdfJs();
+        const today = new Date().toISOString().slice(0, 10);
+        let savedParts = 0;
+
+        for (let fileIdx = 0; fileIdx < files.length; fileIdx++) {
+          const file = files[fileIdx];
+          progressText.textContent = `Čtu soubor ${file.name} (${fileIdx + 1}/${files.length})...`;
+
+          const arrayBuffer = await file.arrayBuffer();
+          const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+          const totalPages = pdfDoc.numPages;
+          const pageTexts = [];
+
+          for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+            const pct = Math.round(((fileIdx + pageNum / totalPages) / files.length) * 90) + 5;
+            progressText.textContent = `${file.name}: extrahuji stranu ${pageNum} z ${totalPages}...`;
+            progressPct.textContent = `${pct}%`;
+            progressBar.style.width = `${pct}%`;
+
+            const page = await pdfDoc.getPage(pageNum);
+            const textContent = await page.getTextContent();
+            const pageStr = textContent.items
+              .map(item => (typeof item.str === 'string' ? item.str : ''))
+              .join(' ')
+              .replace(/\s+/g, ' ')
+              .trim();
+
+            if (pageStr) {
+              pageTexts.push(`[Strana ${pageNum}]\n${pageStr}`);
+            }
+          }
+
+          const fullText = pageTexts.join('\n\n').trim();
+          if (!fullText) {
+            showNotice(
+              `Soubor „${file.name}“ neobsahuje čitelnou textovou vrstvu (pravděpodobně jde o naskenované obrázky bez OCR).`,
+              'error'
+            );
+            continue;
+          }
+
+          const baseName = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+          const baseDocId = `pdf-${slugify(selectedBoiler.id)}-${slugify(baseName)}`.slice(0, 110);
+          const category = (selectedBoiler.kind === 'accessory'
+            ? `Příslušenství: ${selectedBoiler.name}`
+            : `Kotel: ${selectedBoiler.name}`).slice(0, 100);
+
+          // Automatické rozdělení velmi dlouhých PDF nad 190 000 znaků
+          const chunks = [];
+          for (let offset = 0; offset < fullText.length; offset += MAX_DOC_CONTENT_CHARS) {
+            chunks.push(fullText.slice(offset, offset + MAX_DOC_CONTENT_CHARS));
+          }
+
+          for (let cIdx = 0; cIdx < chunks.length; cIdx++) {
+            const docId = chunks.length > 1 ? `${baseDocId}-cast-${cIdx + 1}` : baseDocId;
+            const partSuffix = chunks.length > 1 ? ` (část ${cIdx + 1}/${chunks.length})` : '';
+            const title = `${selectedBoiler.name} — ${baseName}${partSuffix}`.slice(0, 200);
+
+            await setDoc(doc(db, 'docs', docId), {
+              id: docId,
+              title,
+              category,
+              content: chunks[cIdx],
+              enabled: true,
+              visibility,
+              updatedAt: today,
+              boilerId: selectedBoiler.id,
+              boilerName: selectedBoiler.name,
+              fileName: file.name.slice(0, 255),
+              pageCount: totalPages
+            });
+            savedParts++;
+          }
+        }
+
+        progressPct.textContent = '100%';
+        progressBar.style.width = '100%';
+
+        if (savedParts > 0) {
+          showNotice(`Hotovo! Do Firestore bylo uloženo ${savedParts} PDF návodů pro „${selectedBoiler.name}“. AI Lektor z nich může ihned čerpat.`);
+          await loadAllCollections();
+        }
+      } catch (err) {
+        console.error('Chyba při zpracování PDF:', err);
+        showNotice(`Chyba při nahrávání PDF: ${err.message}`, 'error');
+      } finally {
+        setTimeout(() => {
+          progressBox.classList.add('hidden');
+          progressBar.style.width = '0%';
+        }, 800);
+        document.getElementById('pdfFileInput').value = '';
+      }
     }
 
     // Události přihlášení
@@ -519,16 +1011,163 @@
         });
         btn.className = 'admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-blaze-600 text-white';
 
+        document.getElementById('tabPanelBoilers').classList.toggle('hidden', tab !== 'boilers');
         document.getElementById('tabPanelDocs').classList.toggle('hidden', tab !== 'docs');
         document.getElementById('tabPanelRules').classList.toggle('hidden', tab !== 'rules');
         document.getElementById('tabPanelUsers').classList.toggle('hidden', tab !== 'users');
       });
     });
 
-    // CRUD Dokumenty
+    // Modál: Přidat kotel / příslušenství (+)
+    const addBoilerModal = document.getElementById('addBoilerModal');
+    const openAddBoilerModal = () => {
+      document.getElementById('addBoilerForm').reset();
+      addBoilerModal.classList.remove('hidden');
+      document.getElementById('boilerNameInput').focus();
+    };
+    const closeAddBoilerModal = () => addBoilerModal.classList.add('hidden');
+
+    document.getElementById('openAddBoilerModalBtn').addEventListener('click', openAddBoilerModal);
+    document.getElementById('openAddBoilerWideBtn').addEventListener('click', openAddBoilerModal);
+    document.getElementById('closeAddBoilerModalBtn').addEventListener('click', closeAddBoilerModal);
+    document.getElementById('cancelAddBoilerBtn').addEventListener('click', closeAddBoilerModal);
+
+    document.getElementById('addBoilerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('boilerNameInput').value.trim();
+      const series = document.getElementById('boilerSeriesInput').value.trim();
+      const description = document.getElementById('boilerDescInput').value.trim();
+      const kind = document.querySelector('input[name="boilerKind"]:checked')?.value === 'accessory' ? 'accessory' : 'boiler';
+      const id = `${kind === 'accessory' ? 'acc' : 'boiler'}-${slugify(name)}`.slice(0, 120);
+      const today = new Date().toISOString().slice(0, 10);
+
+      try {
+        await setDoc(doc(db, 'boilers', id), {
+          id,
+          name: name.slice(0, 150),
+          kind,
+          series: series.slice(0, 80),
+          description: description.slice(0, 500),
+          createdAt: today,
+          updatedAt: today
+        });
+        state.selectedBoilerId = id;
+        closeAddBoilerModal();
+        showNotice(`Položka „${name}“ byla vytvořena. Nyní k ní můžete nahrát PDF návody.`);
+        await loadAllCollections();
+      } catch (err) {
+        showNotice(`Chyba při vytváření typu kotle: ${err.message}`, 'error');
+      }
+    });
+
+    // Výběr kotle v levém panelu
+    document.getElementById('boilersList').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-select-boiler]');
+      if (!btn) return;
+      state.selectedBoilerId = btn.getAttribute('data-select-boiler');
+      renderBoilersSection();
+    });
+
+    // Smazání vybraného kotle
+    document.getElementById('deleteSelectedBoilerBtn').addEventListener('click', async () => {
+      const selected = state.boilers.find(b => b.id === state.selectedBoilerId);
+      if (!selected) return;
+      if (!confirm(`Opravdu smazat „${selected.name}“? (Nahrané PDF dokumenty zůstanou v záložce Všechny dokumenty, dokud je nesmažete.)`)) {
+        return;
+      }
+      try {
+        await deleteDoc(doc(db, 'boilers', selected.id));
+        state.selectedBoilerId = null;
+        showNotice(`Položka „${selected.name}“ byla smazána.`);
+        await loadAllCollections();
+      } catch (err) {
+        showNotice(`Chyba mazání: ${err.message}`, 'error');
+      }
+    });
+
+    // PDF Upload (výběr i Drag & Drop)
+    document.getElementById('pdfFileInput').addEventListener('change', (e) => {
+      if (e.target.files?.length) handlePdfFilesUpload(e.target.files);
+    });
+
+    const dropZone = document.getElementById('pdfDropZone');
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('border-blaze-500', 'bg-blaze-50/70');
+    });
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('border-blaze-500', 'bg-blaze-50/70');
+    });
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-blaze-500', 'bg-blaze-50/70');
+      if (e.dataTransfer?.files?.length) handlePdfFilesUpload(e.dataTransfer.files);
+    });
+
+    // Akce u PDF návodů v detailu kotle (přepnutí viditelnosti, náhled, smazání)
+    document.getElementById('detailBoilerDocsList').addEventListener('click', async (e) => {
+      const toggleId = e.target.getAttribute('data-toggle-vis');
+      if (toggleId) {
+        const d = state.docs.find(item => item.id === toggleId);
+        if (!d) return;
+        const nextVis = d.visibility === 'public' ? 'technician' : 'public';
+        const updated = {
+          id: d.id,
+          title: d.title,
+          category: d.category,
+          content: d.content,
+          enabled: d.enabled !== false,
+          visibility: nextVis,
+          updatedAt: new Date().toISOString().slice(0, 10)
+        };
+        if (d.boilerId) updated.boilerId = d.boilerId;
+        if (d.boilerName) updated.boilerName = d.boilerName;
+        if (d.fileName) updated.fileName = d.fileName;
+        if (typeof d.pageCount === 'number') updated.pageCount = d.pageCount;
+
+        try {
+          await setDoc(doc(db, 'docs', d.id), updated);
+          showNotice(`Viditelnost návodu změněna na: ${nextVis}.`);
+          await loadAllCollections();
+        } catch (err) {
+          showNotice(`Chyba změny viditelnosti: ${err.message}`, 'error');
+        }
+        return;
+      }
+
+      const previewId = e.target.getAttribute('data-preview-doc');
+      if (previewId) {
+        const d = state.docs.find(item => item.id === previewId);
+        if (!d) return;
+        document.getElementById('previewModalTitle').textContent = d.title;
+        document.getElementById('previewModalMeta').textContent =
+          `${d.category} • ${(d.content || '').length.toLocaleString('cs-CZ')} znaků • Přístup: ${d.visibility}`;
+        document.getElementById('previewModalContent').textContent = d.content || '';
+        document.getElementById('previewDocModal').classList.remove('hidden');
+        return;
+      }
+
+      const delId = e.target.getAttribute('data-del-doc');
+      if (delId && confirm(`Opravdu smazat PDF návod ${delId} z Firestore?`)) {
+        try {
+          await deleteDoc(doc(db, 'docs', delId));
+          showNotice(`Návod ${delId} smazán.`);
+          await loadAllCollections();
+        } catch (err) {
+          showNotice(`Chyba mazání: ${err.message}`, 'error');
+        }
+      }
+    });
+
+    document.getElementById('closePreviewModalBtn').addEventListener('click', () => {
+      document.getElementById('previewDocModal').classList.add('hidden');
+    });
+
+    // CRUD Dokumenty (ruční záložka)
     document.getElementById('docForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const id = document.getElementById('docIdInput').value.trim();
+      const existing = state.docs.find(item => item.id === id);
       const payload = {
         id,
         title: document.getElementById('docTitleInput').value.trim(),
@@ -538,6 +1177,10 @@
         visibility: document.getElementById('docVisibilitySelect').value,
         updatedAt: new Date().toISOString().slice(0, 10)
       };
+      if (existing?.boilerId) payload.boilerId = existing.boilerId;
+      if (existing?.boilerName) payload.boilerName = existing.boilerName;
+      if (existing?.fileName) payload.fileName = existing.fileName;
+      if (typeof existing?.pageCount === 'number') payload.pageCount = existing.pageCount;
 
       try {
         await setDoc(doc(db, 'docs', id), payload);
