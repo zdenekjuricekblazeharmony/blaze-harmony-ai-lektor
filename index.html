@@ -113,13 +113,6 @@
             💬 Konverzace s lektorem
           </button>
           <button
-            id="tabRulesBtn"
-            type="button"
-            class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-transparent"
-          >
-            📋 Naučená pravidla (<span id="rulesCountBadge">0</span>)
-          </button>
-          <button
             id="tabVideosBtn"
             type="button"
             class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-transparent"
@@ -173,7 +166,7 @@
               <textarea
                 id="chatInput"
                 rows="2"
-                placeholder="Zeptejte se na kotel BLAZE HARMONY (nebo napište „Učím tě: ...“, „Zapamatuj si: ...“, „Pravidlo: ...“)"
+                placeholder="Zeptejte se na kotle BLAZE HARMONY, regulátory, obsluhu nebo servis..."
                 class="flex-1 resize-none rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blaze-500 bg-slate-50 focus:bg-white"
               ></textarea>
               <button
@@ -186,7 +179,7 @@
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
               <span>
-                Tip: Příkazy <code class="bg-slate-100 px-1 rounded">Učím tě...</code>, <code class="bg-slate-100 px-1 rounded">Zapamatuj si...</code> a <code class="bg-slate-100 px-1 rounded">Pravidlo:...</code> se uloží přímo do pravidel.
+                Odpovědi vycházejí z aktuálních manuálů a podkladů synchronizovaných z databáze Firestore.
               </span>
               <span>Enter = odeslat, Shift+Enter = nový řádek</span>
             </div>
@@ -194,38 +187,7 @@
         </div>
       </section>
 
-      <!-- Pohled 2: SPRÁVA PRAVIDEL -->
-      <section id="rulesView" class="hidden flex-1 overflow-y-auto p-4 sm:p-6">
-        <div class="max-w-3xl mx-auto space-y-4">
-          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-            <h3 class="text-sm font-semibold text-slate-800 mb-1">Přidat nové servisní pravidlo</h3>
-            <p class="text-xs text-slate-500 mb-3">
-              Pravidla mají v systémovém promptu nejvyšší prioritu (<strong>MUST FOLLOW</strong>).
-            </p>
-            <form id="addRuleForm" class="flex gap-2">
-              <input
-                id="newRuleInput"
-                type="text"
-                placeholder="Např.: Při hlášce E04 vždy nejprve zkontroluj teplotní spád a čistotu spalinového čidla."
-                class="flex-1 text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500"
-              />
-              <button type="submit" class="px-4 py-2 rounded-lg bg-blaze-600 hover:bg-blaze-700 text-white text-sm font-medium shrink-0">
-                Uložit pravidlo
-              </button>
-            </form>
-          </div>
-
-          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="text-sm font-semibold text-slate-800">Aktivní pravidla v paměti</h3>
-              <span class="text-xs text-slate-500">Centrální pravidla + lokální doučení</span>
-            </div>
-            <div id="rulesList" class="space-y-2"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Pohled 3: VIDEO NÁVODY PRO DIVÁKY -->
+      <!-- Pohled 2: VIDEO NÁVODY PRO DIVÁKY -->
       <section id="videosView" class="hidden flex-1 overflow-y-auto p-4 sm:p-6">
         <div class="max-w-5xl mx-auto space-y-4">
           <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
@@ -495,6 +457,7 @@
       getDoc,
       getDocs,
       query,
+      setDoc,
       where
     } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 
@@ -587,14 +550,14 @@
       id: 'welcome-msg',
       role: 'model',
       text: [
-        'Vítejte v aplikaci **AI Lektor & BLAZE HARMONY (Antigravity Edition)**.',
+        'Vítejte v aplikaci **AI Lektor & BLAZE HARMONY**.',
         '',
-        'Jsem váš odborný technický lektor pro kotle **BLAZE HARMONY** (řady COMFORT, GREEN, GREEN COMBI, LAMBDA).',
+        'Jsem váš odborný technický asistent pro kotle **BLAZE HARMONY** (řady COMFORT, GREEN, GREEN COMBI, LAMBDA a příslušenství).',
         '',
         '**Jak začít:**',
-        '1. Vpravo nahoře klikněte na **⚙️ API & Model** a vložte svůj Google AI Studio API klíč.',
-        '2. V levém panelu můžete jedním kliknutím stáhnout vzdálený balíček manuálů (`Synchronizovat`) a zaškrtnutím vybrat aktivní dokumenty.',
-        '3. Pokud mě chcete naučit konkrétní servisní postup, napište v chatu např. `Učím tě: ...`, `Zapamatuj si: ...`, `Pravidlo: ...` nebo použijte tlačítko **🎓 Opravit / Doučit** u jakékoli mé odpovědi.'
+        '1. Připojte si zdarma svůj vlastní Google Gemini API klíč přes průvodce (nebo vpravo nahoře v **⚙️ API & Model**).',
+        '2. Položte jakýkoli dotaz k obsluze kotle, nastavení regulátoru, údržbě nebo diagnostice — čerpám z aktuálních manuálů synchronizovaných z databáze Firestore.',
+        '3. V záložce **🎬 Video návody** najdete praktické videoukázky pro zákazníky i topenáře.'
       ].join('\n'),
       timestamp: new Date().toISOString(),
       isWelcome: true
@@ -645,7 +608,7 @@
       state.rules = Array.isArray(savedRules) ? savedRules : [];
 
       state.messages = Array.isArray(savedMessages) && savedMessages.length > 0
-        ? savedMessages
+        ? savedMessages.map(m => (m && m.id === 'welcome-msg' ? Object.assign({}, WELCOME_MESSAGE, { timestamp: m.timestamp || new Date().toISOString() }) : m))
         : [Object.assign({}, WELCOME_MESSAGE, { timestamp: new Date().toISOString() })];
 
       // Automatická migrace ze zastaralých modelů (např. gemini-2.5-flash) na aktuální gemini-3.5-flash-lite
@@ -1003,6 +966,22 @@
       return newRule;
     }
 
+    async function saveAdminRuleToFirestore(ruleText) {
+      const id = `rule-${Date.now()}`;
+      const today = new Date().toISOString().slice(0, 10);
+      try {
+        await setDoc(doc(db, 'rules', id), {
+          id,
+          text: String(ruleText).trim().slice(0, 2000),
+          source: 'central',
+          visibility: 'public',
+          createdAt: today
+        });
+      } catch (err) {
+        console.warn('Nepodařilo se uložit pravidlo do Firestore:', err);
+      }
+    }
+
     async function handleSendMessage(event) {
       if (event) event.preventDefault();
       if (state.isGenerating) return;
@@ -1011,32 +990,35 @@
       const rawText = (inputEl.value || '').trim();
       if (!rawText) return;
 
-      // Rozpoznání přímého příkazu pro doučování v chatu
-      const teachRegex = /^(?:učím tě|ucim te|zapamatuj si|pravidlo)\s*:?\s*(.+)$/is;
-      const teachMatch = rawText.match(teachRegex);
+      // Přímé doučování v chatu je povoleno výhradně přihlášenému administrátorovi
+      if (state.viewerRole === 'admin') {
+        const teachRegex = /^(?:učím tě|ucim te|zapamatuj si|pravidlo)\s*:?\s*(.+)$/is;
+        const teachMatch = rawText.match(teachRegex);
 
-      if (teachMatch && teachMatch[1]) {
-        const ruleText = teachMatch[1].trim();
-        addRule(ruleText, 'local');
+        if (teachMatch && teachMatch[1]) {
+          const ruleText = teachMatch[1].trim();
+          addRule(ruleText, 'central');
+          await saveAdminRuleToFirestore(ruleText);
 
-        state.messages.push({
-          id: generateId('user'),
-          role: 'user',
-          text: rawText,
-          timestamp: new Date().toISOString()
-        });
-        state.messages.push({
-          id: generateId('model'),
-          role: 'model',
-          text: `✅ **Nové pravidlo uloženo do paměti:**\n> ${ruleText}\n\nOdteď se tímto pravidlem budu řídit s nejvyšší prioritou.`,
-          timestamp: new Date().toISOString(),
-          isSystemNotice: true
-        });
+          state.messages.push({
+            id: generateId('user'),
+            role: 'user',
+            text: rawText,
+            timestamp: new Date().toISOString()
+          });
+          state.messages.push({
+            id: generateId('model'),
+            role: 'model',
+            text: `✅ **Nové pravidlo uloženo administrátorem do databáze Firestore:**\n> ${ruleText}\n\nOdteď se tímto pravidlem budu řídit pro všechny uživatele.`,
+            timestamp: new Date().toISOString(),
+            isSystemNotice: true
+          });
 
-        inputEl.value = '';
-        saveState();
-        renderChat();
-        return;
+          inputEl.value = '';
+          saveState();
+          renderChat();
+          return;
+        }
       }
 
       // Běžný dotaz na Gemini
@@ -1087,6 +1069,7 @@
     }
 
     function openTeachModal(modelMessageId) {
+      if (state.viewerRole !== 'admin') return;
       const msgIndex = state.messages.findIndex(m => m.id === modelMessageId);
       if (msgIndex < 0) return;
 
@@ -1107,6 +1090,7 @@
     }
 
     async function applyTeachingCorrection() {
+      if (state.viewerRole !== 'admin') return;
       const ruleText = (document.getElementById('teachRuleInput').value || '').trim();
       if (!ruleText) {
         alert('Zadejte prosím text opravy nebo nového pravidla.');
@@ -1118,8 +1102,9 @@
       document.getElementById('teachModal').classList.add('hidden');
       state.teachTargetMessageId = null;
 
-      // 1. Uložit nové pravidlo
-      addRule(ruleText, 'local');
+      // 1. Uložit nové pravidlo lokálně i do Firestore
+      addRule(ruleText, 'central');
+      await saveAdminRuleToFirestore(ruleText);
 
       // 2. Smazat chybnou odpověď (a případnou navazující větev), aby se přegenerovala odpověď na původní dotaz
       if (msgIndex >= 0) {
@@ -1388,7 +1373,7 @@
           `;
         }
 
-        const canTeach = !msg.isWelcome && !msg.isSystemNotice && !msg.isError;
+        const canTeach = state.viewerRole === 'admin' && !msg.isWelcome && !msg.isSystemNotice && !msg.isError;
         const cardStyle = msg.isError
           ? 'bg-red-50 border-red-200 text-red-900'
           : 'bg-white border-slate-200 text-slate-800';
@@ -1448,8 +1433,10 @@
     }
 
     function renderRules() {
-      document.getElementById('rulesCountBadge').textContent = state.rules.length;
+      const badge = document.getElementById('rulesCountBadge');
       const list = document.getElementById('rulesList');
+      if (badge) badge.textContent = state.rules.length;
+      if (!list) return;
 
       if (state.rules.length === 0) {
         list.innerHTML = '<div class="text-xs text-slate-400 text-center py-6">Zatím nejsou uložena žádná vlastní ani centrální pravidla.</div>';
@@ -1502,12 +1489,10 @@
         syncFromFirestore({ silent: false });
       });
 
-      // Přepínání záložek Chat / Pravidla / Video návody
+      // Přepínání záložek Chat / Video návody
       const chatView = document.getElementById('chatView');
-      const rulesView = document.getElementById('rulesView');
       const videosView = document.getElementById('videosView');
       const tabChatBtn = document.getElementById('tabChatBtn');
-      const tabRulesBtn = document.getElementById('tabRulesBtn');
       const tabVideosBtn = document.getElementById('tabVideosBtn');
 
       const activeTabCls = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-blaze-50 text-blaze-700 border border-blaze-200';
@@ -1515,15 +1500,12 @@
 
       const switchMainTab = (tab) => {
         chatView.classList.toggle('hidden', tab !== 'chat');
-        rulesView.classList.toggle('hidden', tab !== 'rules');
         videosView.classList.toggle('hidden', tab !== 'videos');
         tabChatBtn.className = tab === 'chat' ? activeTabCls : inactiveTabCls;
-        tabRulesBtn.className = tab === 'rules' ? activeTabCls : inactiveTabCls;
         tabVideosBtn.className = tab === 'videos' ? activeTabCls : inactiveTabCls;
       };
 
       tabChatBtn.addEventListener('click', () => switchMainTab('chat'));
-      tabRulesBtn.addEventListener('click', () => switchMainTab('rules'));
       tabVideosBtn.addEventListener('click', () => switchMainTab('videos'));
 
       // Filtrování a přehrávání video návodů
@@ -1604,15 +1586,17 @@
         renderAll();
       });
 
-      // Správa pravidel
-      document.getElementById('addRuleForm').addEventListener('submit', (e) => {
+      // Správa pravidel je přesunuta do administrace (null-safe)
+      document.getElementById('addRuleForm')?.addEventListener('submit', (e) => {
         e.preventDefault();
+        if (state.viewerRole !== 'admin') return;
         const input = document.getElementById('newRuleInput');
-        if (addRule(input.value, 'local')) {
+        if (addRule(input.value, 'central')) {
           input.value = '';
         }
       });
-      document.getElementById('rulesList').addEventListener('click', (e) => {
+      document.getElementById('rulesList')?.addEventListener('click', (e) => {
+        if (state.viewerRole !== 'admin') return;
         const btn = e.target.closest('[data-delete-rule]');
         if (!btn) return;
         const ruleId = btn.getAttribute('data-delete-rule');
@@ -1861,20 +1845,21 @@
           }
         });
 
-        const existingRuleTexts = new Set(state.rules.map(r => normalizeKey(r.text)));
+        // Pravidla přebíráme výhradně centrálně z Firestore (diváci je nemohou lokálně měnit)
+        const syncedRules = [];
         rulesSnap.forEach(snap => {
           const r = snap.data();
           const text = String(r?.text || '').trim();
-          if (!text || existingRuleTexts.has(normalizeKey(text))) return;
-          state.rules.push({
+          if (!text) return;
+          syncedRules.push({
             id: String(r.id || snap.id),
             text,
             source: 'remote',
             createdAt: r.createdAt || new Date().toISOString()
           });
-          existingRuleTexts.add(normalizeKey(text));
-          mergedRules++;
         });
+        state.rules = syncedRules;
+        mergedRules = syncedRules.length;
 
         saveState();
         renderAll();
