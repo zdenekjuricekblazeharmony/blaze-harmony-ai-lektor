@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Administrace | AI Lektor &amp; BLAZE HARMONY</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            blaze: {
+              50: '#fff7ed',
+              100: '#ffedd5',
+              200: '#fed7aa',
+              500: '#f97316',
+              600: '#ea580c',
+              700: '#c2410c',
+              900: '#7c2d12',
+            }
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Horní lišta -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 px-4 sm:px-6 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-blaze-500 to-amber-600 flex items-center justify-center font-bold text-white shadow">
+        BH
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-semibold leading-tight flex items-center gap-2">
+          Administrace webu
+          <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-blaze-600/20 text-blaze-200 border border-blaze-500/30">
+            Firebase Auth &amp; Firestore
+          </span>
+        </h1>
+        <p class="text-xs text-slate-400">AI Lektor &amp; BLAZE HARMONY (projekt <code>ai-lektor-31a10</code>)</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 sm:gap-3">
+      <a href="./index.html" class="text-xs sm:text-sm px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 transition">
+        ← Zpět na AI Lektora
+      </a>
+      <button id="logoutBtn" type="button" class="hidden text-xs sm:text-sm px-3 py-1.5 rounded-lg bg-red-600/90 hover:bg-red-700 text-white transition">
+        Odhlásit se
+      </button>
+    </div>
+  </header>
+
+  <!-- Hlavní obsah -->
+  <main class="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6">
+
+    <!-- Stav načítání Auth -->
+    <div id="authLoadingView" class="py-16 text-center text-sm text-slate-500">
+      Ověřuji stav přihlášení ve Firebase...
+    </div>
+
+    <!-- Přihlašovací formulář -->
+    <section id="loginView" class="hidden max-w-md mx-auto mt-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
+      <div class="space-y-1">
+        <h2 class="text-lg font-semibold text-slate-900">Přihlášení administrátora</h2>
+        <p class="text-xs text-slate-500">
+          Zadejte e-mail a heslo účtu registrovaného ve Firebase Authentication.
+        </p>
+      </div>
+
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label for="loginEmail" class="block text-xs font-medium text-slate-700 mb-1">E-mail administrátora</label>
+          <input
+            id="loginEmail"
+            type="email"
+            required
+            autocomplete="email"
+            placeholder="admin@domena.cz"
+            class="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500"
+          />
+        </div>
+
+        <div>
+          <label for="loginPassword" class="block text-xs font-medium text-slate-700 mb-1">Heslo</label>
+          <input
+            id="loginPassword"
+            type="password"
+            required
+            autocomplete="current-password"
+            placeholder="••••••••"
+            class="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500"
+          />
+        </div>
+
+        <div id="loginErrorBox" class="hidden text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3"></div>
+
+        <button
+          id="loginSubmitBtn"
+          type="submit"
+          class="w-full py-2.5 px-4 rounded-xl bg-blaze-600 hover:bg-blaze-700 text-white text-sm font-medium transition disabled:opacity-50"
+        >
+          Přihlásit se do administrace
+        </button>
+      </form>
+    </section>
+
+    <!-- Chybí oprávnění v admins/{uid} -->
+    <section id="notAdminView" class="hidden max-w-2xl mx-auto mt-6 bg-white rounded-2xl border border-amber-200 shadow-sm p-6 space-y-4">
+      <div class="flex items-start gap-3">
+        <span class="text-2xl">🛡️</span>
+        <div class="space-y-1">
+          <h2 class="text-base font-semibold text-slate-900">Účet je přihlášen, ale nemá přiřazenou roli administrátora</h2>
+          <p class="text-xs text-slate-600">
+            Přihlášený uživatel: <strong id="pendingAdminEmail"></strong>
+          </p>
+        </div>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2 text-xs text-slate-700">
+        <p class="font-semibold text-slate-900">Jak aktivovat tohoto prvního administrátora ve Firestore:</p>
+        <ol class="list-decimal pl-5 space-y-1.5">
+          <li>
+            Otevřete <a href="https://console.firebase.google.com/project/ai-lektor-31a10/firestore/databases/-default-/data" target="_blank" rel="noopener" class="text-blaze-600 underline font-medium">Firestore Data v Firebase Console</a>.
+          </li>
+          <li>Vytvořte kolekci <code>admins</code> a do ní dokument s přesným Document ID (UID):</li>
+        </ol>
+        <div class="flex items-center gap-2 bg-white border border-slate-300 rounded-lg px-3 py-2 font-mono text-xs">
+          <span id="pendingAdminUid" class="flex-1 break-all"></span>
+          <button id="copyUidBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 text-white hover:bg-slate-700 shrink-0">
+            Kopírovat UID
+          </button>
+        </div>
+        <p class="pt-1">Pole dokumentu musí přesně odpovídat bezpečnostním pravidlům:</p>
+        <pre id="adminBootstrapSnippet" class="bg-slate-900 text-slate-100 rounded-lg p-3 overflow-x-auto text-[11px]"></pre>
+      </div>
+
+      <div class="flex justify-end gap-2">
+        <button id="recheckAdminBtn" type="button" class="px-4 py-2 rounded-lg bg-blaze-600 hover:bg-blaze-700 text-white text-xs font-medium">
+          Znovu ověřit oprávnění
+        </button>
+      </div>
+    </section>
+
+    <!-- Hlavní administrační dashboard -->
+    <section id="adminDashboardView" class="hidden space-y-5">
+      <!-- Info lišta přihlášeného admina -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <div class="flex items-center gap-3">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+          <div class="text-xs sm:text-sm">
+            Přihlášen administrátor: <strong id="adminEmailLabel"></strong>
+            <span class="text-slate-400 ml-2 font-mono text-[11px]" id="adminUidLabel"></span>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="importBundleBtn" type="button" class="text-xs px-3 py-1.5 rounded-lg bg-blaze-50 hover:bg-blaze-100 text-blaze-700 border border-blaze-200 font-medium transition">
+            📥 Importovat výchozí blaze-harmony-bundle.json do Firestore
+          </button>
+          <button id="refreshFirestoreBtn" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700">
+            🔄 Obnovit z Firestore
+          </button>
+        </div>
+      </div>
+
+      <div id="adminNoticeBox" class="hidden rounded-xl border px-4 py-3 text-xs font-medium"></div>
+
+      <!-- Záložky -->
+      <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
+        <button data-tab="docs" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-blaze-600 text-white">
+          📄 Dokumenty a manuály (<span id="countDocs">0</span>)
+        </button>
+        <button data-tab="rules" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">
+          📋 Pravidla AI Lektora (<span id="countRules">0</span>)
+        </button>
+        <button data-tab="users" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">
+          👥 Uživatelé a role (<span id="countUsers">0</span>)
+        </button>
+      </div>
+
+      <!-- ZÁLOŽKA 1: DOKUMENTY -->
+      <div id="tabPanelDocs" class="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-5">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3 h-fit">
+          <h3 id="docFormTitle" class="text-sm font-semibold text-slate-900">Přidat / upravit dokument</h3>
+          <form id="docForm" class="space-y-3">
+            <input id="docEditMode" type="hidden" value="create" />
+            <div>
+              <label for="docIdInput" class="block text-xs font-medium text-slate-700 mb-1">ID dokumentu</label>
+              <input id="docIdInput" type="text" required placeholder="napr. manual-blaze-green" class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 font-mono" />
+            </div>
+            <div>
+              <label for="docTitleInput" class="block text-xs font-medium text-slate-700 mb-1">Název dokumentu</label>
+              <input id="docTitleInput" type="text" required placeholder="BLAZE HARMONY — GREEN manuál" class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label for="docCategoryInput" class="block text-xs font-medium text-slate-700 mb-1">Kategorie</label>
+                <input id="docCategoryInput" type="text" required value="Oficiální manuál" class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300" />
+              </div>
+              <div>
+                <label for="docVisibilitySelect" class="block text-xs font-medium text-slate-700 mb-1">Viditelnost</label>
+                <select id="docVisibilitySelect" class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 bg-white">
+                  <option value="public">public (všichni / zákazníci)</option>
+                  <option value="technician">technician (jen topenáři)</option>
+                </select>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="docEnabledCheck" type="checkbox" checked class="rounded border-slate-300 text-blaze-600" />
+              <label for="docEnabledCheck" class="text-xs text-slate-700">Aktivní v kontextu AI Lektora</label>
+            </div>
+            <div>
+              <label for="docContentInput" class="block text-xs font-medium text-slate-700 mb-1">Textový obsah manuálu</label>
+              <textarea id="docContentInput" rows="8" required placeholder="Vložte vytěžený text z PDF manuálu..." class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 font-mono"></textarea>
+            </div>
+            <div class="flex gap-2">
+              <button type="submit" class="flex-1 py-2 px-3 rounded-lg bg-blaze-600 hover:bg-blaze-700 text-white text-xs font-medium">
+                Uložit do Firestore
+              </button>
+              <button id="docResetBtn" type="button" class="py-2 px-3 rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-slate-50">
+                Nový
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <h3 class="text-sm font-semibold text-slate-900">Dokumenty uložené ve Firestore</h3>
+          <div id="firestoreDocsList" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <!-- ZÁLOŽKA 2: PRAVIDLA -->
+      <div id="tabPanelRules" class="hidden grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-5">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3 h-fit">
+          <h3 class="text-sm font-semibold text-slate-900">Přidat servisní pravidlo</h3>
+          <form id="ruleForm" class="space-y-3">
+            <div>
+              <label for="ruleTextInput" class="block text-xs font-medium text-slate-700 mb-1">Text pravidla (MUST FOLLOW)</label>
+              <textarea id="ruleTextInput" rows="4" required placeholder="Např.: Při hlášce E04..." class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300"></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label for="ruleSourceSelect" class="block text-xs font-medium text-slate-700 mb-1">Zdroj</label>
+                <select id="ruleSourceSelect" class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 bg-white">
+                  <option value="central">central</option>
+                  <option value="remote">remote</option>
+                  <option value="local">local</option>
+                </select>
+              </div>
+              <div>
+                <label for="ruleVisibilitySelect" class="block text-xs font-medium text-slate-700 mb-1">Viditelnost</label>
+                <select id="ruleVisibilitySelect" class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 bg-white">
+                  <option value="public">public (všichni)</option>
+                  <option value="technician">technician (jen topenáři)</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" class="w-full py-2 px-3 rounded-lg bg-blaze-600 hover:bg-blaze-700 text-white text-xs font-medium">
+              Uložit pravidlo do Firestore
+            </button>
+          </form>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <h3 class="text-sm font-semibold text-slate-900">Pravidla uložená ve Firestore</h3>
+          <div id="firestoreRulesList" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <!-- ZÁLOŽKA 3: UŽIVATELÉ A ROLE -->
+      <div id="tabPanelUsers" class="hidden grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-5">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3 h-fit">
+          <h3 class="text-sm font-semibold text-slate-900">Přiřadit roli uživateli</h3>
+          <p class="text-[11px] text-slate-500">
+            Zadejte UID uživatele z Firebase Authentication a přiřaďte mu roli pro přístup k neveřejným podkladům.
+          </p>
+          <form id="userForm" class="space-y-3">
+            <div>
+              <label for="userUidInput" class="block text-xs font-medium text-slate-700 mb-1">Firebase UID uživatele</label>
+              <input id="userUidInput" type="text" required placeholder="např. xYz123Abc..." class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 font-mono" />
+            </div>
+            <div>
+              <label for="userEmailInput" class="block text-xs font-medium text-slate-700 mb-1">E-mail</label>
+              <input id="userEmailInput" type="email" required placeholder="topenar@firma.cz" class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300" />
+            </div>
+            <div>
+              <label for="userNameInput" class="block text-xs font-medium text-slate-700 mb-1">Jméno / firma</label>
+              <input id="userNameInput" type="text" required placeholder="Jan Novák — Topenář" class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300" />
+            </div>
+            <div>
+              <label for="userRoleSelect" class="block text-xs font-medium text-slate-700 mb-1">Role</label>
+              <select id="userRoleSelect" class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 bg-white">
+                <option value="technician">technician (topenář)</option>
+                <option value="customer">customer (zákazník)</option>
+                <option value="admin">admin (správce)</option>
+              </select>
+            </div>
+            <button type="submit" class="w-full py-2 px-3 rounded-lg bg-blaze-600 hover:bg-blaze-700 text-white text-xs font-medium">
+              Uložit uživatele
+            </button>
+          </form>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <h3 class="text-sm font-semibold text-slate-900">Registrovaní uživatelé v kolekci <code>users</code></h3>
+          <div id="firestoreUsersList" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { auth, db } from './firebase-config.js';
+    import {
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+    import {
+      collection,
+      doc,
+      getDoc,
+      getDocs,
+      setDoc,
+      deleteDoc
+    } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+
+    const state = {
+      user: null,
+      isAdmin: false,
+      docs: [],
+      rules: [],
+      users: []
+    };
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showNotice(message, type = 'success') {
+      const box = document.getElementById('adminNoticeBox');
+      box.textContent = message;
+      box.className = type === 'error'
+        ? 'rounded-xl border border-red-200 bg-red-50 text-red-800 px-4 py-3 text-xs font-medium'
+        : 'rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 px-4 py-3 text-xs font-medium';
+      box.classList.remove('hidden');
+    }
+
+    function hideAllViews() {
+      document.getElementById('authLoadingView').classList.add('hidden');
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('notAdminView').classList.add('hidden');
+      document.getElementById('adminDashboardView').classList.add('hidden');
+    }
+
+    async function verifyAdminStatus(user) {
+      if (!user) {
+        state.isAdmin = false;
+        hideAllViews();
+        document.getElementById('logoutBtn').classList.add('hidden');
+        document.getElementById('loginView').classList.remove('hidden');
+        return;
+      }
+
+      document.getElementById('logoutBtn').classList.remove('hidden');
+
+      try {
+        const adminRef = doc(db, 'admins', user.uid);
+        const adminSnap = await getDoc(adminRef);
+        state.isAdmin = adminSnap.exists() && adminSnap.data()?.role === 'admin';
+      } catch (err) {
+        console.error('Chyba při ověření admins/{uid}:', err);
+        state.isAdmin = false;
+      }
+
+      hideAllViews();
+
+      if (!state.isAdmin) {
+        document.getElementById('pendingAdminEmail').textContent = user.email || '(bez e-mailu)';
+        document.getElementById('pendingAdminUid').textContent = user.uid;
+        document.getElementById('adminBootstrapSnippet').textContent = JSON.stringify({
+          email: user.email || 'admin@domena.cz',
+          role: 'admin',
+          createdAt: new Date().toISOString().slice(0, 10)
+        }, null, 2);
+        document.getElementById('notAdminView').classList.remove('hidden');
+        return;
+      }
+
+      document.getElementById('adminEmailLabel').textContent = user.email || '';
+      document.getElementById('adminUidLabel').textContent = `UID: ${user.uid}`;
+      document.getElementById('adminDashboardView').classList.remove('hidden');
+      await loadAllCollections();
+    }
+
+    async function loadAllCollections() {
+      try {
+        const [docsSnap, rulesSnap, usersSnap] = await Promise.all([
+          getDocs(collection(db, 'docs')),
+          getDocs(collection(db, 'rules')),
+          getDocs(collection(db, 'users'))
+        ]);
+
+        state.docs = docsSnap.docs.map(d => d.data());
+        state.rules = rulesSnap.docs.map(d => d.data());
+        state.users = usersSnap.docs.map(d => ({ uid: d.id, ...d.data() }));
+
+        renderDashboard();
+      } catch (err) {
+        showNotice(`Chyba načítání Firestore: ${err.message}`, 'error');
+      }
+    }
+
+    function renderDashboard() {
+      document.getElementById('countDocs').textContent = state.docs.length;
+      document.getElementById('countRules').textContent = state.rules.length;
+      document.getElementById('countUsers').textContent = state.users.length;
+
+      const docsList = document.getElementById('firestoreDocsList');
+      docsList.innerHTML = state.docs.length === 0
+        ? '<p class="text-xs text-slate-400 py-6 text-center">V kolekci docs zatím nejsou žádné dokumenty. Použijte formulář vlevo nebo importujte JSON balíček.</p>'
+        : state.docs.map(d => `
+          <div class="rounded-xl border border-slate-200 p-3 space-y-1.5 bg-slate-50/50">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-xs font-semibold text-slate-900">${escapeHtml(d.title)}</div>
+                <div class="text-[11px] text-slate-500 font-mono">ID: ${escapeHtml(d.id)} • ${escapeHtml(d.category)} • ${(d.content || '').length} zn.</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="text-[10px] px-2 py-0.5 rounded-full border ${d.visibility === 'public' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}">
+                  ${escapeHtml(d.visibility)}
+                </span>
+                <button type="button" data-edit-doc="${escapeHtml(d.id)}" class="text-xs px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100">Upravit</button>
+                <button type="button" data-del-doc="${escapeHtml(d.id)}" class="text-xs px-2 py-1 rounded border border-red-200 text-red-700 bg-red-50 hover:bg-red-100">Smazat</button>
+              </div>
+            </div>
+          </div>
+        `).join('');
+
+      const rulesList = document.getElementById('firestoreRulesList');
+      rulesList.innerHTML = state.rules.length === 0
+        ? '<p class="text-xs text-slate-400 py-6 text-center">V kolekci rules zatím nejsou žádná pravidla.</p>'
+        : state.rules.map(r => `
+          <div class="rounded-xl border border-slate-200 p-3 flex items-start justify-between gap-3 bg-slate-50/50">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2 text-[11px]">
+                <span class="font-mono text-slate-500">${escapeHtml(r.id)}</span>
+                <span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">${escapeHtml(r.source)}</span>
+                <span class="px-1.5 py-0.5 rounded ${r.visibility === 'public' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${escapeHtml(r.visibility)}</span>
+              </div>
+              <p class="text-xs text-slate-800">${escapeHtml(r.text)}</p>
+            </div>
+            <button type="button" data-del-rule="${escapeHtml(r.id)}" class="text-xs px-2 py-1 rounded border border-red-200 text-red-700 bg-red-50 hover:bg-red-100 shrink-0">Smazat</button>
+          </div>
+        `).join('');
+
+      const usersList = document.getElementById('firestoreUsersList');
+      usersList.innerHTML = state.users.length === 0
+        ? '<p class="text-xs text-slate-400 py-6 text-center">Zatím zde nejsou žádní uživatelé v kolekci users.</p>'
+        : state.users.map(u => `
+          <div class="rounded-xl border border-slate-200 p-3 flex items-center justify-between gap-3 bg-slate-50/50">
+            <div>
+              <div class="text-xs font-semibold text-slate-900">${escapeHtml(u.displayName)} <span class="font-normal text-slate-500">(${escapeHtml(u.email)})</span></div>
+              <div class="text-[11px] font-mono text-slate-500">UID: ${escapeHtml(u.uid)} • role: <strong>${escapeHtml(u.role)}</strong></div>
+            </div>
+            <button type="button" data-del-user="${escapeHtml(u.uid)}" class="text-xs px-2 py-1 rounded border border-red-200 text-red-700 bg-red-50 hover:bg-red-100">Odebrat</button>
+          </div>
+        `).join('');
+    }
+
+    // Události přihlášení
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById('loginErrorBox');
+      const btn = document.getElementById('loginSubmitBtn');
+      errBox.classList.add('hidden');
+      btn.disabled = true;
+      btn.textContent = 'Přihlašuji...';
+
+      try {
+        const email = document.getElementById('loginEmail').value.trim();
+        const password = document.getElementById('loginPassword').value;
+        await signInWithEmailAndPassword(auth, email, password);
+      } catch (err) {
+        errBox.textContent = `Přihlášení se nezdařilo: ${err.message}`;
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Přihlásit se do administrace';
+      }
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', () => signOut(auth));
+    document.getElementById('recheckAdminBtn').addEventListener('click', () => verifyAdminStatus(auth.currentUser));
+    document.getElementById('refreshFirestoreBtn').addEventListener('click', loadAllCollections);
+
+    document.getElementById('copyUidBtn').addEventListener('click', async () => {
+      const uid = document.getElementById('pendingAdminUid').textContent;
+      await navigator.clipboard.writeText(uid);
+      document.getElementById('copyUidBtn').textContent = 'Zkopírováno!';
+      setTimeout(() => { document.getElementById('copyUidBtn').textContent = 'Kopírovat UID'; }, 1500);
+    });
+
+    // Záložky
+    document.querySelectorAll('.admin-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.getAttribute('data-tab');
+        document.querySelectorAll('.admin-tab-btn').forEach(b => {
+          b.className = 'admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50';
+        });
+        btn.className = 'admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-blaze-600 text-white';
+
+        document.getElementById('tabPanelDocs').classList.toggle('hidden', tab !== 'docs');
+        document.getElementById('tabPanelRules').classList.toggle('hidden', tab !== 'rules');
+        document.getElementById('tabPanelUsers').classList.toggle('hidden', tab !== 'users');
+      });
+    });
+
+    // CRUD Dokumenty
+    document.getElementById('docForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('docIdInput').value.trim();
+      const payload = {
+        id,
+        title: document.getElementById('docTitleInput').value.trim(),
+        category: document.getElementById('docCategoryInput').value.trim(),
+        content: document.getElementById('docContentInput').value,
+        enabled: document.getElementById('docEnabledCheck').checked,
+        visibility: document.getElementById('docVisibilitySelect').value,
+        updatedAt: new Date().toISOString().slice(0, 10)
+      };
+
+      try {
+        await setDoc(doc(db, 'docs', id), payload);
+        showNotice(`Dokument „${payload.title}“ byl uložen do Firestore.`);
+        document.getElementById('docResetBtn').click();
+        await loadAllCollections();
+      } catch (err) {
+        showNotice(`Chyba ukládání dokumentu: ${err.message}`, 'error');
+      }
+    });
+
+    document.getElementById('docResetBtn').addEventListener('click', () => {
+      document.getElementById('docEditMode').value = 'create';
+      document.getElementById('docIdInput').disabled = false;
+      document.getElementById('docForm').reset();
+      document.getElementById('docCategoryInput').value = 'Oficiální manuál';
+      document.getElementById('docEnabledCheck').checked = true;
+    });
+
+    document.getElementById('firestoreDocsList').addEventListener('click', async (e) => {
+      const editId = e.target.getAttribute('data-edit-doc');
+      if (editId) {
+        const d = state.docs.find(item => item.id === editId);
+        if (!d) return;
+        document.getElementById('docEditMode').value = 'update';
+        document.getElementById('docIdInput').value = d.id;
+        document.getElementById('docIdInput').disabled = true;
+        document.getElementById('docTitleInput').value = d.title || '';
+        document.getElementById('docCategoryInput').value = d.category || '';
+        document.getElementById('docVisibilitySelect').value = d.visibility || 'public';
+        document.getElementById('docEnabledCheck').checked = d.enabled !== false;
+        document.getElementById('docContentInput').value = d.content || '';
+        return;
+      }
+
+      const delId = e.target.getAttribute('data-del-doc');
+      if (delId && confirm(`Opravdu smazat dokument ${delId} z Firestore?`)) {
+        try {
+          await deleteDoc(doc(db, 'docs', delId));
+          showNotice(`Dokument ${delId} smazán.`);
+          await loadAllCollections();
+        } catch (err) {
+          showNotice(`Chyba mazání: ${err.message}`, 'error');
+        }
+      }
+    });
+
+    // CRUD Pravidla
+    document.getElementById('ruleForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = `rule-${Date.now()}`;
+      const payload = {
+        id,
+        text: document.getElementById('ruleTextInput').value.trim(),
+        source: document.getElementById('ruleSourceSelect').value,
+        visibility: document.getElementById('ruleVisibilitySelect').value,
+        createdAt: new Date().toISOString().slice(0, 10)
+      };
+
+      try {
+        await setDoc(doc(db, 'rules', id), payload);
+        showNotice('Nové pravidlo bylo uloženo do Firestore.');
+        document.getElementById('ruleForm').reset();
+        await loadAllCollections();
+      } catch (err) {
+        showNotice(`Chyba ukládání pravidla: ${err.message}`, 'error');
+      }
+    });
+
+    document.getElementById('firestoreRulesList').addEventListener('click', async (e) => {
+      const delId = e.target.getAttribute('data-del-rule');
+      if (delId && confirm(`Opravdu smazat pravidlo ${delId}?`)) {
+        try {
+          await deleteDoc(doc(db, 'rules', delId));
+          showNotice(`Pravidlo ${delId} smazáno.`);
+          await loadAllCollections();
+        } catch (err) {
+          showNotice(`Chyba mazání pravidla: ${err.message}`, 'error');
+        }
+      }
+    });
+
+    // CRUD Uživatelé
+    document.getElementById('userForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const uid = document.getElementById('userUidInput').value.trim();
+      const existing = state.users.find(u => u.uid === uid);
+      const today = new Date().toISOString().slice(0, 10);
+      const payload = {
+        email: document.getElementById('userEmailInput').value.trim(),
+        displayName: document.getElementById('userNameInput').value.trim(),
+        role: document.getElementById('userRoleSelect').value,
+        createdAt: existing?.createdAt || today,
+        updatedAt: today
+      };
+
+      try {
+        await setDoc(doc(db, 'users', uid), payload);
+        showNotice(`Uživatel ${payload.email} (${payload.role}) byl uložen.`);
+        document.getElementById('userForm').reset();
+        await loadAllCollections();
+      } catch (err) {
+        showNotice(`Chyba ukládání uživatele: ${err.message}`, 'error');
+      }
+    });
+
+    document.getElementById('firestoreUsersList').addEventListener('click', async (e) => {
+      const delUid = e.target.getAttribute('data-del-user');
+      if (delUid && confirm(`Odebrat uživatele ${delUid} z kolekce users?`)) {
+        try {
+          await deleteDoc(doc(db, 'users', delUid));
+          showNotice(`Uživatel ${delUid} odebrán.`);
+          await loadAllCollections();
+        } catch (err) {
+          showNotice(`Chyba mazání uživatele: ${err.message}`, 'error');
+        }
+      }
+    });
+
+    // Import z ./blaze-harmony-bundle.json do Firestore
+    document.getElementById('importBundleBtn').addEventListener('click', async () => {
+      try {
+        const res = await fetch('./blaze-harmony-bundle.json', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const today = new Date().toISOString().slice(0, 10);
+
+        let countD = 0;
+        let countR = 0;
+
+        if (Array.isArray(data.docs)) {
+          for (const d of data.docs) {
+            if (!d?.id || !d?.title) continue;
+            await setDoc(doc(db, 'docs', String(d.id)), {
+              id: String(d.id),
+              title: String(d.title).slice(0, 200),
+              category: String(d.category || 'Oficiální manuál').slice(0, 100),
+              content: String(d.content || '').slice(0, 200000),
+              enabled: d.enabled !== false,
+              visibility: d.visibility === 'technician' ? 'technician' : 'public',
+              updatedAt: (typeof d.updatedAt === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d.updatedAt)) ? d.updatedAt : today
+            });
+            countD++;
+          }
+        }
+
+        if (Array.isArray(data.rules)) {
+          for (const r of data.rules) {
+            const text = typeof r === 'string' ? r : r?.text;
+            const id = (typeof r === 'object' && r?.id) ? String(r.id) : `central-rule-${countR + 1}`;
+            if (!text) continue;
+            const existingRule = state.rules.find(item => item.id === id);
+            const rawDate = (typeof r === 'object' && typeof r?.createdAt === 'string' && /^\d{4}-\d{2}-\d{2}/.test(r.createdAt))
+              ? r.createdAt
+              : today;
+            await setDoc(doc(db, 'rules', id), {
+              id,
+              text: String(text).slice(0, 2000),
+              source: ['central', 'remote', 'local'].includes(r?.source) ? r.source : 'central',
+              visibility: r?.visibility === 'technician' ? 'technician' : 'public',
+              createdAt: existingRule?.createdAt || rawDate
+            });
+            countR++;
+          }
+        }
+
+        showNotice(`Import dokončen: nahráno ${countD} dokumentů a ${countR} pravidel do Firestore.`);
+        await loadAllCollections();
+      } catch (err) {
+        showNotice(`Chyba importu JSON balíčku: ${err.message}`, 'error');
+      }
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      state.user = user;
+      verifyAdminStatus(user);
+    });
+  </script>
+</body>
+</html>

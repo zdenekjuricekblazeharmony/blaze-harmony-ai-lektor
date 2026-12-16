@@ -80,6 +80,9 @@
         <span id="apiStatusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
         <span id="apiStatusText">API klíč nenastaven</span>
       </div>
+      <a href="./admin.html" class="text-xs sm:text-sm px-3 py-1.5 rounded-lg bg-blaze-600/90 hover:bg-blaze-700 text-white font-medium transition">
+        🔐 Administrace
+      </a>
       <button id="openSettingsBtn" type="button" class="text-xs sm:text-sm px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 transition">
         ⚙️ API &amp; Model
       </button>
@@ -125,6 +128,13 @@
           <p id="syncStatusMsg" class="text-[11px] text-slate-500 mt-1.5 min-h-[16px]">
             Zadejte URL JSON balíčku s manuály a pravidly.
           </p>
+          <button
+            id="syncFirestoreBtn"
+            type="button"
+            class="mt-2 w-full py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium flex items-center justify-center gap-1.5 transition disabled:opacity-50"
+          >
+            <span>☁️</span> Synchronizovat z Firebase Firestore
+          </button>
         </div>
 
         <!-- Využití kontextového okna -->
@@ -375,7 +385,17 @@
     </div>
   </div>
 
-  <script>
+  <script type="module">
+    import { auth, db } from './firebase-config.js';
+    import {
+      collection,
+      doc,
+      getDoc,
+      getDocs,
+      query,
+      where
+    } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+
     // =========================================================================
     // 1. KONSTANTY, KATALOG A KLÍČE LOCALSTORAGE
     // =========================================================================
@@ -1240,6 +1260,7 @@
 
       // Vzdálená synchronizace & export
       document.getElementById('syncRemoteBtn').addEventListener('click', syncBlazeHarmonyRemote);
+      document.getElementById('syncFirestoreBtn').addEventListener('click', syncFromFirestore);
       document.getElementById('exportJsonBtn').addEventListener('click', exportKnowledgeJson);
 
       // Hromadné zaškrtnutí/odškrtnutí dokumentů
@@ -1384,6 +1405,113 @@
       previewModal.addEventListener('click', (e) => {
         if (e.target === previewModal) previewModal.classList.add('hidden');
       });
+    }
+
+    async function syncFromFirestore() {
+      const btn = document.getElementById('syncFirestoreBtn');
+      const statusMsg = document.getElementById('syncStatusMsg');
+      btn.disabled = true;
+      btn.textContent = 'Načítám z Firestore...';
+      statusMsg.textContent = 'Připojuji se k Cloud Firestore...';
+      statusMsg.className = 'text-[11px] text-slate-500 mt-1.5';
+
+      try {
+        let canReadInternal = false;
+        const currentUser = auth.currentUser;
+        if (currentUser) {
+          try {
+            const adminSnap = await getDoc(doc(db, 'admins', currentUser.uid));
+            if (adminSnap.exists() && adminSnap.data()?.role === 'admin') {
+              canReadInternal = true;
+            } else {
+              const userSnap = await getDoc(doc(db, 'users', currentUser.uid));
+              if (userSnap.exists() && ['technician', 'admin'].includes(userSnap.data()?.role)) {
+                canReadInternal = true;
+              }
+            }
+          } catch {
+            canReadInternal = false;
+          }
+        }
+
+        const docsQuery = canReadInternal
+          ? collection(db, 'docs')
+          : query(collection(db, 'docs'), where('visibility', '==', 'public'));
+        const rulesQuery = canReadInternal
+          ? collection(db, 'rules')
+          : query(collection(db, 'rules'), where('visibility', '==', 'public'));
+
+        const [docsSnap, rulesSnap] = await Promise.all([
+          getDocs(docsQuery),
+          getDocs(rulesQuery)
+        ]);
+
+        let addedDocs = 0;
+        let updatedDocs = 0;
+        let mergedRules = 0;
+
+        docsSnap.forEach(snap => {
+          const remoteDoc = snap.data();
+          if (!remoteDoc || (!remoteDoc.title && !remoteDoc.id)) return;
+          const remoteId = String(remoteDoc.id || snap.id);
+          const remoteTitle = String(remoteDoc.title || remoteId);
+          const existingIdx = state.docs.findIndex(d =>
+            d.id === remoteId || normalizeKey(d.title) === normalizeKey(remoteTitle)
+          );
+          if (existingIdx >= 0) {
+            const prev = state.docs[existingIdx];
+            state.docs[existingIdx] = {
+              ...prev,
+              id: remoteId,
+              title: remoteTitle,
+              category: remoteDoc.category || prev.category || 'Firestore manuál',
+              updatedAt: remoteDoc.updatedAt || new Date().toISOString().slice(0, 10),
+              content: String(remoteDoc.content || ''),
+              source: 'firestore',
+              enabled: prev.enabled !== false
+            };
+            updatedDocs++;
+          } else {
+            state.docs.push({
+              id: remoteId,
+              title: remoteTitle,
+              category: remoteDoc.category || 'Firestore manuál',
+              updatedAt: remoteDoc.updatedAt || new Date().toISOString().slice(0, 10),
+              content: String(remoteDoc.content || ''),
+              source: 'firestore',
+              enabled: remoteDoc.enabled !== false
+            });
+            addedDocs++;
+          }
+        });
+
+        const existingRuleTexts = new Set(state.rules.map(r => normalizeKey(r.text)));
+        rulesSnap.forEach(snap => {
+          const r = snap.data();
+          const text = String(r?.text || '').trim();
+          if (!text || existingRuleTexts.has(normalizeKey(text))) return;
+          state.rules.push({
+            id: String(r.id || snap.id),
+            text,
+            source: 'remote',
+            createdAt: r.createdAt || new Date().toISOString()
+          });
+          existingRuleTexts.add(normalizeKey(text));
+          mergedRules++;
+        });
+
+        saveState();
+        renderAll();
+        statusMsg.textContent = `Firestore synchronizován: +${addedDocs} nových, ${updatedDocs} akt. dok., +${mergedRules} pravidel.`;
+        statusMsg.className = 'text-[11px] text-emerald-700 mt-1.5 font-medium';
+      } catch (err) {
+        console.error('Chyba synchronizace z Firestore:', err);
+        statusMsg.textContent = `Chyba Firestore: ${err.message}`;
+        statusMsg.className = 'text-[11px] text-red-600 mt-1.5';
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>☁️</span> Synchronizovat z Firebase Firestore';
+      }
     }
 
     // Spuštění aplikace
