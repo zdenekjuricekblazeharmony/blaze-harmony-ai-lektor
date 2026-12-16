@@ -24,31 +24,63 @@
       }
     };
   </script>
+  <style>
+    body { top: 0 !important; }
+    .goog-te-banner-frame.skiptranslate,
+    iframe.goog-te-banner-frame,
+    .VIpgJd-ZVi9od-ORHb-OEVmcd,
+    #goog-gt-tt,
+    .goog-te-balloon-frame {
+      display: none !important;
+    }
+    .goog-text-highlight {
+      background-color: transparent !important;
+      box-shadow: none !important;
+    }
+  </style>
 </head>
-<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+<body class="bg-slate-100 text-slate-800 min-h-[100dvh] flex flex-col">
 
-  <!-- Horní lišta -->
-  <header class="bg-slate-900 text-white border-b border-slate-800 px-4 sm:px-6 py-3 flex items-center justify-between">
-    <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-blaze-500 to-amber-600 flex items-center justify-center font-bold text-white shadow">
-        BH
+  <!-- Skrytý kontejner pro Google Překladač -->
+  <div id="google_translate_element" class="hidden" aria-hidden="true"></div>
+
+  <!-- Horní lišta (responzivní pro mobil, tablet i PC) -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 px-3 sm:px-6 py-2.5 sm:py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-gradient-to-br from-blaze-500 to-amber-600 flex items-center justify-center font-bold text-white shadow shrink-0">
+          BH
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-lg font-semibold leading-tight flex items-center gap-2 flex-wrap">
+            <span>Administrace webu</span>
+            <span class="hidden sm:inline text-[11px] font-medium px-2 py-0.5 rounded-full bg-blaze-600/20 text-blaze-200 border border-blaze-500/30">
+              Firebase Auth &amp; Firestore
+            </span>
+          </h1>
+          <p class="text-[11px] sm:text-xs text-slate-400 truncate">AI Lektor &amp; BLAZE HARMONY (<code>ai-lektor-31a10</code>)</p>
+        </div>
       </div>
-      <div>
-        <h1 class="text-base sm:text-lg font-semibold leading-tight flex items-center gap-2">
-          Administrace webu
-          <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-blaze-600/20 text-blaze-200 border border-blaze-500/30">
-            Firebase Auth &amp; Firestore
-          </span>
-        </h1>
-        <p class="text-xs text-slate-400">AI Lektor &amp; BLAZE HARMONY (projekt <code>ai-lektor-31a10</code>)</p>
+
+      <div class="notranslate flex sm:hidden items-center bg-slate-800 border border-slate-700 rounded-lg p-0.5 shrink-0">
+        <button type="button" data-lang-btn="cs" class="lang-btn px-1.5 py-1 rounded text-[11px] font-semibold bg-blaze-600 text-white">CS</button>
+        <button type="button" data-lang-btn="pl" class="lang-btn px-1.5 py-1 rounded text-[11px] font-semibold text-slate-300">PL</button>
+        <button type="button" data-lang-btn="en" class="lang-btn px-1.5 py-1 rounded text-[11px] font-semibold text-slate-300">EN</button>
+        <button type="button" data-lang-btn="de" class="lang-btn px-1.5 py-1 rounded text-[11px] font-semibold text-slate-300">DE</button>
       </div>
     </div>
 
-    <div class="flex items-center gap-2 sm:gap-3">
-      <a href="./index.html" class="text-xs sm:text-sm px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 transition">
+    <div class="flex items-center gap-2 flex-wrap justify-end">
+      <div class="notranslate hidden sm:flex items-center bg-slate-800 border border-slate-700 rounded-lg p-0.5 shrink-0">
+        <button type="button" data-lang-btn="cs" class="lang-btn px-2 py-1 rounded text-[11px] font-semibold bg-blaze-600 text-white" title="Čeština">🇨🇿 CS</button>
+        <button type="button" data-lang-btn="pl" class="lang-btn px-2 py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white" title="Polski">🇵🇱 PL</button>
+        <button type="button" data-lang-btn="en" class="lang-btn px-2 py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white" title="English">🇬🇧 EN</button>
+        <button type="button" data-lang-btn="de" class="lang-btn px-2 py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white" title="Deutsch">🇩🇪 DE</button>
+      </div>
+      <a href="./index.html" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 transition">
         ← Zpět na AI Lektora
       </a>
-      <button id="logoutBtn" type="button" class="hidden text-xs sm:text-sm px-3 py-1.5 rounded-lg bg-red-600/90 hover:bg-red-700 text-white transition">
+      <button id="logoutBtn" type="button" class="hidden text-xs px-3 py-1.5 rounded-lg bg-red-600/90 hover:bg-red-700 text-white transition">
         Odhlásit se
       </button>
     </div>
@@ -2078,6 +2110,76 @@
       state.user = user;
       verifyAdminStatus(user);
     });
+
+    // Jazykový přepínač (Google Překladač: CS / PL / EN / DE)
+    const SUPPORTED_LANGS = ['cs', 'pl', 'en', 'de'];
+
+    function getActiveLanguage() {
+      const m = document.cookie.match(/(?:^|;\s*)googtrans=\/cs\/(cs|pl|en|de)/);
+      if (m && m[1]) return m[1];
+      const saved = localStorage.getItem('bh_lektor_lang_v1');
+      return SUPPORTED_LANGS.includes(saved) ? saved : 'cs';
+    }
+
+    function updateLangButtons(lang) {
+      document.querySelectorAll('[data-lang-btn]').forEach(btn => {
+        const isActive = btn.getAttribute('data-lang-btn') === lang;
+        btn.className = isActive
+          ? 'lang-btn px-1.5 sm:px-2 py-1 rounded text-[11px] font-semibold bg-blaze-600 text-white transition'
+          : 'lang-btn px-1.5 sm:px-2 py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white transition';
+      });
+    }
+
+    function applyGoogleTranslateLanguage(lang) {
+      if (!SUPPORTED_LANGS.includes(lang)) return;
+      localStorage.setItem('bh_lektor_lang_v1', lang);
+      updateLangButtons(lang);
+
+      const cookieVal = lang === 'cs' ? '/cs/cs' : `/cs/${lang}`;
+      document.cookie = `googtrans=${cookieVal}; path=/; SameSite=Lax`;
+      if (location.hostname && location.hostname.includes('.')) {
+        document.cookie = `googtrans=${cookieVal}; path=/; domain=.${location.hostname}; SameSite=Lax`;
+      }
+
+      const combo = document.querySelector('.goog-te-combo');
+      if (combo) {
+        combo.value = lang;
+        combo.dispatchEvent(new Event('change'));
+      } else if (lang !== 'cs') {
+        setTimeout(() => {
+          const retryCombo = document.querySelector('.goog-te-combo');
+          if (retryCombo) {
+            retryCombo.value = lang;
+            retryCombo.dispatchEvent(new Event('change'));
+          }
+        }, 800);
+      }
+    }
+
+    document.querySelectorAll('[data-lang-btn]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        applyGoogleTranslateLanguage(btn.getAttribute('data-lang-btn'));
+      });
+    });
+
+    updateLangButtons(getActiveLanguage());
+
+    window.googleTranslateElementInit = function () {
+      if (!window.google?.translate?.TranslateElement) return;
+      new window.google.translate.TranslateElement(
+        {
+          pageLanguage: 'cs',
+          includedLanguages: 'cs,pl,en,de',
+          autoDisplay: false
+        },
+        'google_translate_element'
+      );
+      const activeLang = getActiveLanguage();
+      if (activeLang !== 'cs') {
+        setTimeout(() => applyGoogleTranslateLanguage(activeLang), 500);
+      }
+    };
   </script>
+  <script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit" async></script>
 </body>
 </html>
