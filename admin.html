@@ -231,20 +231,30 @@
             <!-- Hlavička vybraného kotle -->
             <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
               <div class="space-y-1">
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                   <span id="detailBoilerKindBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full"></span>
                   <span id="detailBoilerSeriesBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200"></span>
+                  <span id="detailBoilerRegulatorBadge" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200"></span>
                 </div>
                 <h3 id="detailBoilerName" class="text-lg font-semibold text-slate-900"></h3>
                 <p id="detailBoilerDesc" class="text-xs text-slate-500"></p>
               </div>
-              <button
-                id="deleteSelectedBoilerBtn"
-                type="button"
-                class="text-xs px-3 py-1.5 rounded-lg border border-red-200 text-red-700 bg-red-50 hover:bg-red-100"
-              >
-                Smazat typ
-              </button>
+              <div class="flex items-center gap-2 shrink-0">
+                <button
+                  id="editSelectedBoilerBtn"
+                  type="button"
+                  class="text-xs px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 bg-white hover:bg-slate-100 font-medium"
+                >
+                  ✏️ Upravit
+                </button>
+                <button
+                  id="deleteSelectedBoilerBtn"
+                  type="button"
+                  class="text-xs px-3 py-1.5 rounded-lg border border-red-200 text-red-700 bg-red-50 hover:bg-red-100"
+                >
+                  Smazat typ
+                </button>
+              </div>
             </div>
 
             <!-- PDF upload box -->
@@ -551,15 +561,16 @@
     </section>
   </main>
 
-  <!-- MODÁL: Přidat typ kotle / příslušenství (+) -->
+  <!-- MODÁL: Přidat / Upravit typ kotle / příslušenství (+) -->
   <div id="addBoilerModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4 border border-slate-200">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-semibold text-slate-900">＋ Nový typ kotle / příslušenství</h3>
+        <h3 id="boilerModalTitle" class="text-base font-semibold text-slate-900">＋ Nový typ kotle / příslušenství</h3>
         <button id="closeAddBoilerModalBtn" type="button" class="text-slate-400 hover:text-slate-700 text-lg">✕</button>
       </div>
 
       <form id="addBoilerForm" class="space-y-3.5">
+        <input id="boilerEditId" type="hidden" value="" />
         <div>
           <label class="block text-xs font-medium text-slate-700 mb-1">Druh položky</label>
           <div class="grid grid-cols-2 gap-2">
@@ -606,6 +617,31 @@
         </div>
 
         <div>
+          <label for="boilerRegulatorInput" class="block text-xs font-medium text-slate-700 mb-1">
+            🎛️ Typ regulátoru (důležité pro správné odpovědi AI Gemini)
+          </label>
+          <input
+            id="boilerRegulatorInput"
+            type="text"
+            list="regulatorSuggestions"
+            placeholder="Např. ecoMAX 860P3-B, ecoMAX 360, ecoTOUCH 860..."
+            class="w-full text-sm px-3 py-2 rounded-lg border border-indigo-300 bg-indigo-50/30 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+          <datalist id="regulatorSuggestions">
+            <option value="ecoMAX 860P3-B"></option>
+            <option value="ecoMAX 860P3-O"></option>
+            <option value="ecoMAX 860D"></option>
+            <option value="ecoMAX 360"></option>
+            <option value="ecoMAX 850"></option>
+            <option value="ecoTOUCH 860"></option>
+            <option value="Bez regulátoru"></option>
+          </datalist>
+          <p class="text-[11px] text-slate-500 mt-1">
+            AI díky tomuto poli přesně ví, jaký regulátor patří k tomuto typu kotle a ze kterého návodu má čerpat.
+          </p>
+        </div>
+
+        <div>
           <label for="boilerDescInput" class="block text-xs font-medium text-slate-700 mb-1">Krátký popis (volitelné)</label>
           <textarea
             id="boilerDescInput"
@@ -619,11 +655,40 @@
           <button id="cancelAddBoilerBtn" type="button" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50">
             Zrušit
           </button>
-          <button type="submit" class="px-4 py-2 rounded-lg bg-blaze-600 hover:bg-blaze-700 text-white text-xs font-semibold">
+          <button id="boilerModalSubmitBtn" type="submit" class="px-4 py-2 rounded-lg bg-blaze-600 hover:bg-blaze-700 text-white text-xs font-semibold">
             Vytvořit položku
           </button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODÁL: Detekce duplicity PDF při nahrávání -->
+  <div id="pdfDuplicateModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-5 space-y-4 border border-amber-300">
+      <div class="flex items-start gap-3">
+        <span class="text-2xl">⚠️</span>
+        <div class="space-y-1">
+          <h3 class="text-base font-bold text-slate-900">Detekována duplicita v databázi!</h3>
+          <p class="text-xs text-slate-600">
+            Aby v databázi nevznikal chaos a AI neměla protichůdné informace, zkontrolovali jsme obsah nahrávaného PDF.
+          </p>
+        </div>
+      </div>
+
+      <div id="pdfDuplicateDetails" class="rounded-xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-950 space-y-1.5"></div>
+
+      <div class="flex flex-col sm:flex-row justify-end gap-2 pt-1">
+        <button id="dupSkipBtn" type="button" class="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold">
+          Přeskočit (neukládat)
+        </button>
+        <button id="dupOverwriteBtn" type="button" class="px-3.5 py-2 rounded-lg bg-blaze-600 hover:bg-blaze-700 text-white text-xs font-semibold">
+          Přepsat existující záznam
+        </button>
+        <button id="dupSaveNewBtn" type="button" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium">
+          Uložit přesto jako nový
+        </button>
+      </div>
     </div>
   </div>
 
@@ -886,12 +951,11 @@
             : 'border-slate-200 bg-white hover:bg-slate-50';
 
           return `
-            <button
-              type="button"
+            <div
               data-select-boiler="${escapeHtml(b.id)}"
-              class="w-full text-left rounded-xl border ${activeClass} p-3 transition flex items-start justify-between gap-2"
+              class="w-full text-left rounded-xl border ${activeClass} p-3 transition flex items-start justify-between gap-2 cursor-pointer"
             >
-              <div class="min-w-0">
+              <div class="min-w-0 flex-1">
                 <div class="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
                   <span>${icon}</span>
                   <span class="truncate">${escapeHtml(b.name)}</span>
@@ -899,11 +963,22 @@
                 <div class="text-[11px] text-slate-500 mt-0.5">
                   ${escapeHtml(b.series)} • ${b.kind === 'accessory' ? 'Příslušenství' : 'Kotel'}
                 </div>
+                ${b.regulatorType ? `<div class="text-[10px] font-semibold text-indigo-700 mt-1 truncate">🎛️ ${escapeHtml(b.regulatorType)}</div>` : ''}
               </div>
-              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
-                ${pdfCount} PDF
-              </span>
-            </button>
+              <div class="flex flex-col items-end gap-1.5 shrink-0">
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                  ${pdfCount} PDF
+                </span>
+                <button
+                  type="button"
+                  data-edit-boiler="${escapeHtml(b.id)}"
+                  title="Upravit kartu kotle a regulátor"
+                  class="text-[10px] px-2 py-0.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700"
+                >
+                  ✏️ Upravit
+                </button>
+              </div>
+            </div>
           `;
         }).join('');
       }
@@ -931,6 +1006,13 @@
       }
 
       document.getElementById('detailBoilerSeriesBadge').textContent = `Řada: ${selected.series}`;
+      const regBadge = document.getElementById('detailBoilerRegulatorBadge');
+      if (selected.regulatorType) {
+        regBadge.textContent = `🎛️ Regulátor: ${selected.regulatorType}`;
+        regBadge.classList.remove('hidden');
+      } else {
+        regBadge.classList.add('hidden');
+      }
       document.getElementById('detailBoilerName').textContent = selected.name;
       document.getElementById('detailBoilerDesc').textContent = selected.description || 'Bez doplňujícího popisu.';
 
@@ -1117,6 +1199,121 @@
         `).join('');
     }
 
+    // Kontrola duplicit při nahrávání PDF (SHA-256 hash, název souboru, obsahová podobnost)
+    function normalizeForDedup(text) {
+      return String(text || '')
+        .toLowerCase()
+        .replace(/\[strana \d+\]/g, ' ')
+        .replace(/[^a-z0-9áčďéěíňóřšťúůýž]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    async function computeSha256(text) {
+      const encoded = new TextEncoder().encode(normalizeForDedup(text));
+      const hashBuffer = await crypto.subtle.digest('SHA-256', encoded);
+      return Array.from(new Uint8Array(hashBuffer))
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+
+    function buildWordShingles(normText, size = 5) {
+      const words = normText.split(' ').filter(w => w.length > 2);
+      const set = new Set();
+      const step = words.length > 2000 ? 3 : 1;
+      for (let i = 0; i <= words.length - size; i += step) {
+        set.add(words.slice(i, i + size).join(' '));
+      }
+      return set;
+    }
+
+    function calcJaccardSimilarity(setA, setB) {
+      if (setA.size === 0 || setB.size === 0) return 0;
+      let intersection = 0;
+      const [small, large] = setA.size <= setB.size ? [setA, setB] : [setB, setA];
+      for (const item of small) {
+        if (large.has(item)) intersection++;
+      }
+      const union = setA.size + setB.size - intersection;
+      return union === 0 ? 0 : intersection / union;
+    }
+
+    function findDuplicatePdfDoc(fullText, contentHash, fileName, boilerId) {
+      const normNew = normalizeForDedup(fullText);
+      const lowerFile = String(fileName || '').trim().toLowerCase();
+
+      // 1. Přesná shoda obsahu (SHA-256 nebo shodný normalizovaný text)
+      for (const d of state.docs) {
+        if (d.contentHash && d.contentHash === contentHash) {
+          return { doc: d, reason: 'Přesně shodný obsah (100 % shoda SHA-256)', similarity: 100 };
+        }
+        if (!d.contentHash && d.content && normalizeForDedup(d.content) === normNew) {
+          return { doc: d, reason: 'Přesně shodný obsah (100 %)', similarity: 100 };
+        }
+      }
+
+      // 2. Stejný název PDF souboru u stejného kotle
+      for (const d of state.docs) {
+        if (d.boilerId === boilerId && d.fileName && d.fileName.trim().toLowerCase() === lowerFile) {
+          return { doc: d, reason: 'Soubor se stejným názvem už je u tohoto kotle nahraný', similarity: 95 };
+        }
+      }
+
+      // 3. Vysoká obsahová podobnost (>= 75 %) napříč celou databází
+      const newShingles = buildWordShingles(normNew, 5);
+      if (newShingles.size >= 15) {
+        let bestMatch = null;
+        for (const d of state.docs) {
+          if (!d.content || d.content.length < 200) continue;
+          const existingShingles = buildWordShingles(normalizeForDedup(d.content), 5);
+          const sim = calcJaccardSimilarity(newShingles, existingShingles);
+          if (sim >= 0.75 && (!bestMatch || sim > bestMatch.rawSim)) {
+            bestMatch = {
+              doc: d,
+              rawSim: sim,
+              similarity: Math.round(sim * 100),
+              reason: `Vysoká obsahová shoda textu (${Math.round(sim * 100)} %)`
+            };
+          }
+        }
+        if (bestMatch) return bestMatch;
+      }
+
+      return null;
+    }
+
+    function askDuplicateResolution(fileName, duplicateInfo, selectedBoiler) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('pdfDuplicateModal');
+        const details = document.getElementById('pdfDuplicateDetails');
+        const existing = duplicateInfo.doc;
+
+        details.innerHTML = `
+          <div><strong>Nahrávaný soubor:</strong> <code>${escapeHtml(fileName)}</code> (pro: ${escapeHtml(selectedBoiler.name)})</div>
+          <div><strong>Existující dokument v databázi:</strong> ${escapeHtml(existing.title)}</div>
+          <div><strong>Kategorie / kotel:</strong> ${escapeHtml(existing.category || '-')}</div>
+          <div><strong>Důvod upozornění:</strong> <span class="font-semibold text-red-700">${escapeHtml(duplicateInfo.reason)}</span></div>
+        `;
+
+        const skipBtn = document.getElementById('dupSkipBtn');
+        const overwriteBtn = document.getElementById('dupOverwriteBtn');
+        const saveNewBtn = document.getElementById('dupSaveNewBtn');
+
+        const cleanup = (choice) => {
+          skipBtn.onclick = null;
+          overwriteBtn.onclick = null;
+          saveNewBtn.onclick = null;
+          modal.classList.add('hidden');
+          resolve(choice);
+        };
+
+        skipBtn.onclick = () => cleanup('skip');
+        overwriteBtn.onclick = () => cleanup('overwrite');
+        saveNewBtn.onclick = () => cleanup('new');
+        modal.classList.remove('hidden');
+      });
+    }
+
     // Extrakce textu z PDF v prohlížeči přes PDF.js a uložení do Firestore
     async function handlePdfFilesUpload(fileList) {
       const selectedBoiler = state.boilers.find(b => b.id === state.selectedBoilerId);
@@ -1187,8 +1384,25 @@
             continue;
           }
 
+          // Kontrola duplicit před zápisem do Firestore
+          progressText.textContent = `${file.name}: kontroluji duplicity v databázi...`;
+          const contentHash = await computeSha256(fullText);
+          const duplicateInfo = findDuplicatePdfDoc(fullText, contentHash, file.name, selectedBoiler.id);
+
+          let resolution = 'new';
+          if (duplicateInfo) {
+            resolution = await askDuplicateResolution(file.name, duplicateInfo, selectedBoiler);
+            if (resolution === 'skip') {
+              showNotice(`Soubor „${file.name}“ byl přeskočen (duplicita v databázi: ${duplicateInfo.doc.title}).`);
+              continue;
+            }
+          }
+
           const baseName = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
-          const baseDocId = `pdf-${slugify(selectedBoiler.id)}-${slugify(baseName)}`.slice(0, 110);
+          const uniqueSuffix = resolution === 'new' && duplicateInfo ? `-${Date.now().toString(36)}` : '';
+          const baseDocId = (resolution === 'overwrite' && duplicateInfo)
+            ? duplicateInfo.doc.id.replace(/-cast-\d+$/, '')
+            : `pdf-${slugify(selectedBoiler.id)}-${slugify(baseName)}${uniqueSuffix}`.slice(0, 110);
           const category = (selectedBoiler.kind === 'accessory'
             ? `Příslušenství: ${selectedBoiler.name}`
             : `Kotel: ${selectedBoiler.name}`).slice(0, 100);
@@ -1200,11 +1414,13 @@
           }
 
           for (let cIdx = 0; cIdx < chunks.length; cIdx++) {
-            const docId = chunks.length > 1 ? `${baseDocId}-cast-${cIdx + 1}` : baseDocId;
+            const docId = (resolution === 'overwrite' && chunks.length === 1 && duplicateInfo)
+              ? duplicateInfo.doc.id
+              : (chunks.length > 1 ? `${baseDocId}-cast-${cIdx + 1}` : baseDocId);
             const partSuffix = chunks.length > 1 ? ` (část ${cIdx + 1}/${chunks.length})` : '';
             const title = `${selectedBoiler.name} — ${baseName}${partSuffix}`.slice(0, 200);
 
-            await setDoc(doc(db, 'docs', docId), {
+            const docPayload = {
               id: docId,
               title,
               category,
@@ -1215,8 +1431,14 @@
               boilerId: selectedBoiler.id,
               boilerName: selectedBoiler.name,
               fileName: file.name.slice(0, 255),
-              pageCount: totalPages
-            });
+              pageCount: totalPages,
+              contentHash
+            };
+            if (selectedBoiler.regulatorType) {
+              docPayload.regulatorType = String(selectedBoiler.regulatorType).slice(0, 150);
+            }
+
+            await setDoc(doc(db, 'docs', docId), docPayload);
             savedParts++;
           }
         }
@@ -1433,53 +1655,111 @@
       }
     });
 
-    // Modál: Přidat kotel / příslušenství (+)
+    // Modál: Přidat / Upravit kotel / příslušenství (+)
     const addBoilerModal = document.getElementById('addBoilerModal');
-    const openAddBoilerModal = () => {
+    const openAddBoilerModal = (boilerToEdit = null) => {
       document.getElementById('addBoilerForm').reset();
+      if (boilerToEdit) {
+        document.getElementById('boilerModalTitle').textContent = `✏️ Upravit: ${boilerToEdit.name}`;
+        document.getElementById('boilerModalSubmitBtn').textContent = 'Uložit změny';
+        document.getElementById('boilerEditId').value = boilerToEdit.id;
+        document.getElementById('boilerNameInput').value = boilerToEdit.name || '';
+        document.getElementById('boilerSeriesInput').value = boilerToEdit.series || '';
+        document.getElementById('boilerRegulatorInput').value = boilerToEdit.regulatorType || '';
+        document.getElementById('boilerDescInput').value = boilerToEdit.description || '';
+        const radio = document.querySelector(`input[name="boilerKind"][value="${boilerToEdit.kind === 'accessory' ? 'accessory' : 'boiler'}"]`);
+        if (radio) radio.checked = true;
+      } else {
+        document.getElementById('boilerModalTitle').textContent = '＋ Nový typ kotle / příslušenství';
+        document.getElementById('boilerModalSubmitBtn').textContent = 'Vytvořit položku';
+        document.getElementById('boilerEditId').value = '';
+      }
       addBoilerModal.classList.remove('hidden');
       document.getElementById('boilerNameInput').focus();
     };
     const closeAddBoilerModal = () => addBoilerModal.classList.add('hidden');
 
-    document.getElementById('openAddBoilerModalBtn').addEventListener('click', openAddBoilerModal);
-    document.getElementById('openAddBoilerWideBtn').addEventListener('click', openAddBoilerModal);
+    document.getElementById('openAddBoilerModalBtn').addEventListener('click', () => openAddBoilerModal(null));
+    document.getElementById('openAddBoilerWideBtn').addEventListener('click', () => openAddBoilerModal(null));
     document.getElementById('closeAddBoilerModalBtn').addEventListener('click', closeAddBoilerModal);
     document.getElementById('cancelAddBoilerBtn').addEventListener('click', closeAddBoilerModal);
+    document.getElementById('editSelectedBoilerBtn').addEventListener('click', () => {
+      const selected = state.boilers.find(b => b.id === state.selectedBoilerId);
+      if (selected) openAddBoilerModal(selected);
+    });
 
     document.getElementById('addBoilerForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const editId = document.getElementById('boilerEditId').value.trim();
+      const existing = editId ? state.boilers.find(b => b.id === editId) : null;
       const name = document.getElementById('boilerNameInput').value.trim();
       const series = document.getElementById('boilerSeriesInput').value.trim();
+      const regulatorType = document.getElementById('boilerRegulatorInput').value.trim();
       const description = document.getElementById('boilerDescInput').value.trim();
       const kind = document.querySelector('input[name="boilerKind"]:checked')?.value === 'accessory' ? 'accessory' : 'boiler';
-      const id = `${kind === 'accessory' ? 'acc' : 'boiler'}-${slugify(name)}`.slice(0, 120);
+      const id = editId || `${kind === 'accessory' ? 'acc' : 'boiler'}-${slugify(name)}`.slice(0, 120);
       const today = new Date().toISOString().slice(0, 10);
 
       try {
-        await setDoc(doc(db, 'boilers', id), {
+        const boilerPayload = {
           id,
           name: name.slice(0, 150),
           kind,
           series: series.slice(0, 80),
+          regulatorType: regulatorType.slice(0, 150),
           description: description.slice(0, 500),
-          createdAt: today,
+          createdAt: existing?.createdAt || today,
           updatedAt: today
-        });
+        };
+        await setDoc(doc(db, 'boilers', id), boilerPayload);
+
+        // Pokud upravujeme existující kotel, propíšeme typ regulátoru a název i do jeho PDF dokumentů
+        if (existing) {
+          const linkedDocs = state.docs.filter(d => d.boilerId === id);
+          for (const d of linkedDocs) {
+            const updatedDoc = {
+              id: d.id,
+              title: d.title,
+              category: (kind === 'accessory' ? `Příslušenství: ${name}` : `Kotel: ${name}`).slice(0, 100),
+              content: d.content,
+              enabled: d.enabled !== false,
+              visibility: d.visibility || 'public',
+              updatedAt: today,
+              boilerId: id,
+              boilerName: name.slice(0, 150),
+              regulatorType: regulatorType.slice(0, 150)
+            };
+            if (d.fileName) updatedDoc.fileName = d.fileName;
+            if (typeof d.pageCount === 'number') updatedDoc.pageCount = d.pageCount;
+            if (d.contentHash) updatedDoc.contentHash = d.contentHash;
+            await setDoc(doc(db, 'docs', d.id), updatedDoc);
+          }
+        }
+
         state.selectedBoilerId = id;
         closeAddBoilerModal();
-        showNotice(`Položka „${name}“ byla vytvořena. Nyní k ní můžete nahrát PDF návody.`);
+        showNotice(existing
+          ? `Změny u „${name}“ (regulátor: ${regulatorType || 'neuveden'}) byly uloženy a propsány do dokumentů.`
+          : `Položka „${name}“ byla vytvořena. Nyní k ní můžete nahrát PDF návody.`
+        );
         await loadAllCollections();
       } catch (err) {
-        showNotice(`Chyba při vytváření typu kotle: ${err.message}`, 'error');
+        showNotice(`Chyba při ukládání typu kotle: ${err.message}`, 'error');
       }
     });
 
-    // Výběr kotle v levém panelu
+    // Výběr nebo editace kotle v levém panelu
     document.getElementById('boilersList').addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-select-boiler]');
-      if (!btn) return;
-      state.selectedBoilerId = btn.getAttribute('data-select-boiler');
+      const editBtn = e.target.closest('[data-edit-boiler]');
+      if (editBtn) {
+        e.stopPropagation();
+        const b = state.boilers.find(item => item.id === editBtn.getAttribute('data-edit-boiler'));
+        if (b) openAddBoilerModal(b);
+        return;
+      }
+      const card = e.target.closest('[data-select-boiler]');
+      if (!card) return;
+      state.selectedBoilerId = card.getAttribute('data-select-boiler');
       renderBoilersSection();
     });
 

@@ -37,6 +37,8 @@ rules_version = '2';
 //   - boilerName: string (optional, 0..150 chars) - Linked boiler/accessory display name
 //   - fileName: string (optional, 0..255 chars) - Source PDF file name
 //   - pageCount: int (optional, 0..5000) - Source PDF page count
+//   - regulatorType: string (optional, 0..150 chars) - Regulator type label
+//   - contentHash: string (optional, 0..128 chars) - Content hash for deduplication / change detection
 //
 // Collection: boilers
 // Document ID: {boilerId}
@@ -48,6 +50,7 @@ rules_version = '2';
 //   - description: string (required, 0..500 chars) - Short description
 //   - createdAt: string (required, immutable, ISO 8601 date/datetime, 10..64 chars) - Creation date/time
 //   - updatedAt: string (required, ISO 8601 date/datetime, 10..64 chars) - Last update date/time
+//   - regulatorType: string (optional, 0..150 chars) - Regulator type label
 //
 // Collection: rules
 // Document ID: {ruleId}
@@ -183,7 +186,7 @@ service cloud.firestore {
 
     function isValidDoc(data) {
       return hasRequiredFields(data, ['id', 'title', 'category', 'content', 'enabled', 'visibility', 'updatedAt']) &&
-        hasOnlyAllowedFields(data, ['id', 'title', 'category', 'content', 'enabled', 'visibility', 'updatedAt', 'boilerId', 'boilerName', 'fileName', 'pageCount']) &&
+        hasOnlyAllowedFields(data, ['id', 'title', 'category', 'content', 'enabled', 'visibility', 'updatedAt', 'boilerId', 'boilerName', 'fileName', 'pageCount', 'regulatorType', 'contentHash']) &&
         validStringLength(data.id, 1, 128) &&
         validStringLength(data.title, 1, 200) &&
         validStringLength(data.category, 1, 100) &&
@@ -195,12 +198,14 @@ service cloud.firestore {
         isValidOptionalString(data, 'boilerId', 0, 128) &&
         isValidOptionalString(data, 'boilerName', 0, 150) &&
         isValidOptionalString(data, 'fileName', 0, 255) &&
-        (!('pageCount' in data) || (data.pageCount is int && data.pageCount >= 0 && data.pageCount <= 5000));
+        (!('pageCount' in data) || (data.pageCount is int && data.pageCount >= 0 && data.pageCount <= 5000)) &&
+        isValidOptionalString(data, 'regulatorType', 0, 150) &&
+        isValidOptionalString(data, 'contentHash', 0, 128);
     }
 
     function isValidBoiler(data) {
       return hasRequiredFields(data, ['id', 'name', 'kind', 'series', 'description', 'createdAt', 'updatedAt']) &&
-        hasOnlyAllowedFields(data, ['id', 'name', 'kind', 'series', 'description', 'createdAt', 'updatedAt']) &&
+        hasOnlyAllowedFields(data, ['id', 'name', 'kind', 'series', 'description', 'createdAt', 'updatedAt', 'regulatorType']) &&
         validStringLength(data.id, 1, 128) &&
         validStringLength(data.name, 1, 150) &&
         data.kind is string &&
@@ -208,7 +213,8 @@ service cloud.firestore {
         validStringLength(data.series, 1, 80) &&
         validStringLength(data.description, 0, 500) &&
         isValidDateString(data.createdAt) &&
-        isValidDateString(data.updatedAt);
+        isValidDateString(data.updatedAt) &&
+        isValidOptionalString(data, 'regulatorType', 0, 150);
     }
 
     function isValidRule(data) {

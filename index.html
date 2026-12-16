@@ -592,6 +592,7 @@
 
     const STORAGE_KEYS = {
       DOCS: 'bh_lektor_docs_v1',
+      BOILERS: 'bh_lektor_boilers_v1',
       RULES: 'bh_lektor_rules_v1',
       MESSAGES: 'bh_lektor_messages_v1',
       MODEL: 'bh_lektor_model_v1',
@@ -688,6 +689,7 @@
     // =========================================================================
     let state = {
       docs: [],
+      boilers: [],
       rules: [],
       videos: [],
       videoCategoryFilter: 'Vše',
@@ -712,6 +714,7 @@
 
     function loadState() {
       const savedDocs = safeJsonParse(localStorage.getItem(STORAGE_KEYS.DOCS), null);
+      const savedBoilers = safeJsonParse(localStorage.getItem(STORAGE_KEYS.BOILERS), null);
       const savedRules = safeJsonParse(localStorage.getItem(STORAGE_KEYS.RULES), null);
       const savedMessages = safeJsonParse(localStorage.getItem(STORAGE_KEYS.MESSAGES), null);
       const savedModel = localStorage.getItem(STORAGE_KEYS.MODEL);
@@ -722,6 +725,7 @@
         ? savedDocs
         : JSON.parse(JSON.stringify(BLAZE_OFFICIAL_CATALOG));
 
+      state.boilers = Array.isArray(savedBoilers) ? savedBoilers : [];
       state.rules = Array.isArray(savedRules) ? savedRules : [];
 
       state.messages = Array.isArray(savedMessages) && savedMessages.length > 0
@@ -737,6 +741,7 @@
 
     function saveState() {
       localStorage.setItem(STORAGE_KEYS.DOCS, JSON.stringify(state.docs));
+      localStorage.setItem(STORAGE_KEYS.BOILERS, JSON.stringify(state.boilers));
       localStorage.setItem(STORAGE_KEYS.RULES, JSON.stringify(state.rules));
       localStorage.setItem(STORAGE_KEYS.MESSAGES, JSON.stringify(state.messages));
       localStorage.setItem(STORAGE_KEYS.MODEL, state.model);
@@ -940,9 +945,20 @@
 
       sections.push(
         'Jsi odborný technický lektor a servisní specialista pro kotle na biomasu značky BLAZE HARMONY (řady COMFORT, GREEN, GREEN COMBI, LAMBDA).',
-        'Komunikuj česky, věcně, přesně a srozumitelně pro topenáře a servisní techniky.',
-        'Odpovědi opírej především o poskytnuté technické podklady a naučená pravidla. Pokud určitý konkrétní parametr (např. přesný chybový kód nebo rozměr pro konkrétní výkon) v aktivních dokumentech chybí, jasně na to upozorni a doporuč synchronizovat příslušný manuál — nikdy si technické hodnoty nevymýšlej.'
+        'Komunikuj česky, věcně, přesně a srozumitelně pro topenáře i koncové zákazníky.',
+        'Odpovědi opírej především o poskytnuté technické podklady a naučená pravidla. Pokud určitý konkrétní parametr (např. přesný chybový kód nebo rozměr pro konkrétní výkon) v aktivních dokumentech chybí, jasně na to upozorni a doporuč synchronizovat příslušný manuál — nikdy si technické hodnoty nevymýšlej.',
+        'DŮLEŽITÉ PRO REGULÁTORY: Při každém dotazu na nastavení, servisní menu, čidla nebo chybové kódy VŽDY nejprve zkontroluj v přehledu kotlů níže, jaký typ regulátoru má daný typ kotle, a čerpej výhradně ze správného manuálu odpovídajícího danému kotli a jeho regulátoru. Nikdy nezaměňuj návody mezi různými regulátory!'
       );
+
+      if (state.boilers.length > 0) {
+        sections.push('\n=== PŘEHLED TYPŮ KOTLŮ, PŘÍSLUŠENSTVÍ A PŘIŘAZENÝCH REGULÁTORŮ ===');
+        state.boilers.forEach((b) => {
+          const kindLabel = b.kind === 'accessory' ? 'Příslušenství' : 'Kotel';
+          const regLabel = b.regulatorType ? ` | Regulátor: ${b.regulatorType}` : ' | Regulátor: neuveden';
+          const descLabel = b.description ? ` | Popis: ${b.description}` : '';
+          sections.push(`- [${kindLabel}] ${b.name} | Řada: ${b.series || '-'}${regLabel}${descLabel}`);
+        });
+      }
 
       if (state.rules.length > 0) {
         sections.push('\n=== NAUČENÁ SERVISNÍ PRAVIDLA (MUST FOLLOW — NEJVYŠŠÍ PRIORITA) ===');
@@ -959,7 +975,10 @@
         sections.push('(Žádné dokumenty nejsou aktuálně zaškrtnuty. Odpovídej pouze na základě obecných znalostí role a naučených pravidel, a upozorni uživatele na neaktivní podklady.)');
       } else {
         for (const doc of enabledDocs) {
-          const header = `\n--- DOKUMENT: ${doc.title} (${doc.category || 'Manuál'}) ---\n`;
+          const matchedBoiler = doc.boilerId ? state.boilers.find(b => b.id === doc.boilerId) : null;
+          const regInfo = doc.regulatorType || matchedBoiler?.regulatorType || '';
+          const regPart = regInfo ? ` | Regulátor: ${regInfo}` : '';
+          const header = `\n--- DOKUMENT: ${doc.title} (${doc.category || 'Manuál'}${regPart}) ---\n`;
           const body = doc.content || '';
           const remaining = MAX_CONTEXT_CHARS - usedChars;
 
@@ -1884,11 +1903,19 @@
             ? query(collection(db, 'videos'), where('audience', 'in', ['both', 'technician']))
             : query(collection(db, 'videos'), where('audience', 'in', ['both', 'customer']));
 
-        const [docsSnap, rulesSnap, videosSnap] = await Promise.all([
+        const [docsSnap, rulesSnap, videosSnap, boilersSnap] = await Promise.all([
           getDocs(docsQuery),
           getDocs(rulesQuery),
-          getDocs(videosQuery).catch(() => ({ forEach: () => {} }))
+          getDocs(videosQuery).catch(() => ({ forEach: () => {} })),
+          getDocs(collection(db, 'boilers')).catch(() => ({ forEach: () => {} }))
         ]);
+
+        const loadedBoilers = [];
+        boilersSnap.forEach(snap => {
+          const b = snap.data();
+          if (b && b.name) loadedBoilers.push(b);
+        });
+        state.boilers = loadedBoilers.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'cs'));
 
         const loadedVideos = [];
         videosSnap.forEach(snap => {
@@ -1919,6 +1946,9 @@
               category: remoteDoc.category || prev.category || 'Firestore manuál',
               updatedAt: remoteDoc.updatedAt || new Date().toISOString().slice(0, 10),
               content: String(remoteDoc.content || ''),
+              boilerId: remoteDoc.boilerId || prev.boilerId || '',
+              boilerName: remoteDoc.boilerName || prev.boilerName || '',
+              regulatorType: remoteDoc.regulatorType || prev.regulatorType || '',
               source: 'firestore',
               enabled: prev.enabled !== false
             };
@@ -1930,6 +1960,9 @@
               category: remoteDoc.category || 'Firestore manuál',
               updatedAt: remoteDoc.updatedAt || new Date().toISOString().slice(0, 10),
               content: String(remoteDoc.content || ''),
+              boilerId: remoteDoc.boilerId || '',
+              boilerName: remoteDoc.boilerName || '',
+              regulatorType: remoteDoc.regulatorType || '',
               source: 'firestore',
               enabled: remoteDoc.enabled !== false
             });
