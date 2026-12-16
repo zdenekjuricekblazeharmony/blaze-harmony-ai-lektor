@@ -58,6 +58,22 @@ rules_version = '2';
 //   - visibility: string (required, enum: 'public' | 'technician') - Access visibility tier
 //   - createdAt: string (required, immutable, ISO 8601 date/datetime, 10..64 chars) - Creation date/time
 //
+// Collection: videos
+// Document ID: {videoId}
+// Fields:
+//   - id: string (required, immutable, 1..128 chars) - Video document identifier
+//   - title: string (required, 1..200 chars) - Video title
+//   - url: string (required, 10..500 chars, starts with https://) - Source video URL
+//   - platform: string (required, enum: 'youtube' | 'vimeo') - Video hosting platform
+//   - videoId: string (required, 1..64 chars) - Platform-specific video ID
+//   - embedUrl: string (required, 10..500 chars, starts with https://) - Embeddable player URL
+//   - thumbnailUrl: string (required, 0..500 chars, '' or starts with https://) - Preview thumbnail URL
+//   - category: string (required, 1..100 chars) - Video category
+//   - description: string (required, 0..500 chars) - Short video description
+//   - audience: string (required, enum: 'both' | 'customer' | 'technician') - Target audience tier
+//   - createdAt: string (required, immutable, ISO 8601 date/datetime, 10..64 chars) - Creation date/time
+//   - updatedAt: string (required, ISO 8601 date/datetime, 10..64 chars) - Last update date/time
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -124,6 +140,12 @@ service cloud.firestore {
         email.size() >= 3 &&
         email.size() <= 320 &&
         email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    // Validate HTTPS URL format with bounded length
+    function isValidHttpsUrl(url, minLen, maxLen) {
+      return validStringLength(url, minLen, maxLen) &&
+        url.matches('^https://.+');
     }
 
     // Validate ISO 8601 date (YYYY-MM-DD) or datetime string format with bounded length.
@@ -201,6 +223,34 @@ service cloud.firestore {
         isValidDateString(data.createdAt);
     }
 
+    function isValidVideo(data) {
+      return hasRequiredFields(data, [
+          'id', 'title', 'url', 'platform', 'videoId', 'embedUrl',
+          'thumbnailUrl', 'category', 'description', 'audience',
+          'createdAt', 'updatedAt'
+        ]) &&
+        hasOnlyAllowedFields(data, [
+          'id', 'title', 'url', 'platform', 'videoId', 'embedUrl',
+          'thumbnailUrl', 'category', 'description', 'audience',
+          'createdAt', 'updatedAt'
+        ]) &&
+        validStringLength(data.id, 1, 128) &&
+        validStringLength(data.title, 1, 200) &&
+        isValidHttpsUrl(data.url, 10, 500) &&
+        data.platform is string &&
+        data.platform in ['youtube', 'vimeo'] &&
+        validStringLength(data.videoId, 1, 64) &&
+        isValidHttpsUrl(data.embedUrl, 10, 500) &&
+        validStringLength(data.thumbnailUrl, 0, 500) &&
+        (data.thumbnailUrl == '' || data.thumbnailUrl.matches('^https://.+')) &&
+        validStringLength(data.category, 1, 100) &&
+        validStringLength(data.description, 0, 500) &&
+        data.audience is string &&
+        data.audience in ['both', 'customer', 'technician'] &&
+        isValidDateString(data.createdAt) &&
+        isValidDateString(data.updatedAt);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -270,6 +320,21 @@ service cloud.firestore {
       allow create: if isAdmin() && isValidBoiler(request.resource.data);
       allow update: if isAdmin() &&
         isValidBoiler(request.resource.data) &&
+        areImmutableFieldsUnchanged(['id', 'createdAt']);
+      allow delete: if isAdmin();
+    }
+
+    // Instructional videos catalog (YouTube / Vimeo) for customers and technicians
+    match /videos/{videoId} {
+      // Public/customer videos are readable by anyone (unauthenticated visitors and customers
+      // must query with where('audience', 'in', ['both', 'customer']));
+      // technician-only videos require technician or admin role.
+      allow read: if resource.data.audience in ['both', 'customer'] || isAdmin() || isTechnician();
+
+      // Only admins can create, update, or delete videos
+      allow create: if isAdmin() && isValidVideo(request.resource.data);
+      allow update: if isAdmin() &&
+        isValidVideo(request.resource.data) &&
         areImmutableFieldsUnchanged(['id', 'createdAt']);
       allow delete: if isAdmin();
     }

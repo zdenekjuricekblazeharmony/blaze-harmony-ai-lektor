@@ -173,6 +173,9 @@
         <button data-tab="boilers" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-blaze-600 text-white">
           🔥 Kotle, příslušenství &amp; PDF návody (<span id="countBoilers">0</span>)
         </button>
+        <button data-tab="videos" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">
+          🎬 Video návody (<span id="countVideos">0</span>)
+        </button>
         <button data-tab="docs" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">
           📄 Všechny dokumenty (<span id="countDocs">0</span>)
         </button>
@@ -426,6 +429,125 @@
           <div id="firestoreUsersList" class="space-y-2.5"></div>
         </div>
       </div>
+
+      <!-- ZÁLOŽKA: VIDEO NÁVODY (YOUTUBE & VIMEO) -->
+      <div id="tabPanelVideos" class="hidden grid grid-cols-1 lg:grid-cols-[400px_1fr] gap-5">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3.5 h-fit">
+          <div class="flex items-center justify-between">
+            <h3 id="videoFormTitle" class="text-sm font-semibold text-slate-900">🎬 Přidat / upravit video návod</h3>
+            <span id="videoPlatformBadge" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full"></span>
+          </div>
+
+          <form id="videoForm" class="space-y-3">
+            <input id="videoEditId" type="hidden" value="" />
+            <div>
+              <label for="videoUrlInput" class="block text-xs font-medium text-slate-700 mb-1">Odkaz na video (YouTube nebo Vimeo)</label>
+              <input
+                id="videoUrlInput"
+                type="url"
+                required
+                placeholder="https://www.youtube.com/watch?v=... nebo https://vimeo.com/..."
+                class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500"
+              />
+              <p id="videoUrlHint" class="text-[11px] text-slate-500 mt-1">
+                Vložte URL z YouTube (watch, youtu.be, shorts) nebo Vimeo — náhled se zobrazí automaticky.
+              </p>
+            </div>
+
+            <!-- Živý náhled videa -->
+            <div id="videoLivePreview" class="hidden rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
+              <div class="aspect-video w-full">
+                <iframe
+                  id="videoPreviewIframe"
+                  src=""
+                  class="w-full h-full"
+                  frameborder="0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowfullscreen
+                ></iframe>
+              </div>
+            </div>
+
+            <div>
+              <label for="videoTitleInput" class="block text-xs font-medium text-slate-700 mb-1">Název video návodu</label>
+              <input
+                id="videoTitleInput"
+                type="text"
+                required
+                placeholder="Např. Zatopení a čištění kotle BLAZE COMFORT"
+                class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500"
+              />
+            </div>
+
+            <div>
+              <label for="videoCategoryInput" class="block text-xs font-medium text-slate-700 mb-1">Kategorie / typ kotle</label>
+              <input
+                id="videoCategoryInput"
+                type="text"
+                required
+                list="videoCategorySuggestions"
+                value="Obecné"
+                placeholder="Např. BLAZE COMFORT, GREEN COMBI, Servis"
+                class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500"
+              />
+              <datalist id="videoCategorySuggestions">
+                <option value="Obecné"></option>
+                <option value="COMFORT"></option>
+                <option value="GREEN"></option>
+                <option value="GREEN COMBI"></option>
+                <option value="LAMBDA"></option>
+                <option value="Servis a diagnostika"></option>
+                <option value="Příslušenství"></option>
+              </datalist>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1.5">Kdo video uvidí?</label>
+              <div class="grid grid-cols-1 gap-1.5">
+                <label class="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-300 cursor-pointer has-[:checked]:border-blaze-500 has-[:checked]:bg-blaze-50">
+                  <input type="radio" name="videoAudience" value="both" checked class="text-blaze-600" />
+                  <span class="text-xs font-medium">👥 Společně (zákazník i topenář)</span>
+                </label>
+                <label class="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-300 cursor-pointer has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50">
+                  <input type="radio" name="videoAudience" value="customer" class="text-emerald-600" />
+                  <span class="text-xs font-medium">🏠 Pouze zákazník</span>
+                </label>
+                <label class="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-300 cursor-pointer has-[:checked]:border-amber-500 has-[:checked]:bg-amber-50">
+                  <input type="radio" name="videoAudience" value="technician" class="text-amber-600" />
+                  <span class="text-xs font-medium">🔧 Pouze topenář</span>
+                </label>
+              </div>
+            </div>
+
+            <div>
+              <label for="videoDescInput" class="block text-xs font-medium text-slate-700 mb-1">Krátký popis (volitelné)</label>
+              <textarea
+                id="videoDescInput"
+                rows="2"
+                placeholder="Co se divák ve videu dozví..."
+                class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500"
+              ></textarea>
+            </div>
+
+            <div class="flex gap-2 pt-1">
+              <button type="submit" class="flex-1 py-2 px-3 rounded-lg bg-blaze-600 hover:bg-blaze-700 text-white text-xs font-semibold">
+                Uložit video návod
+              </button>
+              <button id="videoResetBtn" type="button" class="py-2 px-3 rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-slate-50">
+                Nové
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-slate-900">Nahrané video návody ve Firestore</h3>
+            <span class="text-[11px] text-slate-500">YouTube &amp; Vimeo</span>
+          </div>
+          <div id="firestoreVideosList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -556,10 +678,88 @@
       isAdmin: false,
       boilers: [],
       selectedBoilerId: null,
+      videos: [],
       docs: [],
       rules: [],
       users: []
     };
+
+    function parseVideoUrl(rawUrl) {
+      const cleaned = String(rawUrl || '').trim();
+      if (!cleaned) return null;
+      let parsed;
+      try {
+        parsed = new URL(cleaned);
+      } catch {
+        return null;
+      }
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+      const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+
+      // YouTube
+      if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtu.be' || host === 'music.youtube.com') {
+        let videoId = '';
+        if (host === 'youtu.be') {
+          videoId = parsed.pathname.replace(/^\/+/, '').split('/')[0] || '';
+        } else if (parsed.pathname.startsWith('/watch')) {
+          videoId = parsed.searchParams.get('v') || '';
+        } else if (parsed.pathname.startsWith('/embed/') || parsed.pathname.startsWith('/shorts/') || parsed.pathname.startsWith('/live/')) {
+          videoId = parsed.pathname.split('/')[2] || '';
+        }
+        videoId = videoId.replace(/[^a-zA-Z0-9_-]/g, '');
+        if (!videoId || videoId.length > 64) return null;
+        return {
+          platform: 'youtube',
+          videoId,
+          url: `https://www.youtube.com/watch?v=${videoId}`,
+          embedUrl: `https://www.youtube.com/embed/${videoId}`,
+          thumbnailUrl: `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`
+        };
+      }
+
+      // Vimeo
+      if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+        const parts = parsed.pathname.split('/').filter(Boolean);
+        let videoId = '';
+        let hash = parsed.searchParams.get('h') || '';
+        for (let i = 0; i < parts.length; i++) {
+          if (/^\d+$/.test(parts[i])) {
+            videoId = parts[i];
+            if (!hash && parts[i + 1] && /^[a-zA-Z0-9]+$/.test(parts[i + 1])) {
+              hash = parts[i + 1];
+            }
+            break;
+          }
+        }
+        if (!videoId || videoId.length > 64) return null;
+        const embedUrl = hash
+          ? `https://player.vimeo.com/video/${videoId}?h=${encodeURIComponent(hash)}`
+          : `https://player.vimeo.com/video/${videoId}`;
+        return {
+          platform: 'vimeo',
+          videoId,
+          url: hash ? `https://vimeo.com/${videoId}/${hash}` : `https://vimeo.com/${videoId}`,
+          embedUrl,
+          thumbnailUrl: ''
+        };
+      }
+
+      return null;
+    }
+
+    async function fetchVimeoThumbnail(vimeoUrl) {
+      try {
+        const res = await fetch(`https://vimeo.com/api/oembed.json?url=${encodeURIComponent(vimeoUrl)}`);
+        if (!res.ok) return { thumbnailUrl: '', title: '' };
+        const data = await res.json();
+        const thumb = typeof data.thumbnail_url === 'string' && data.thumbnail_url.startsWith('https://')
+          ? data.thumbnail_url
+          : '';
+        return { thumbnailUrl: thumb, title: typeof data.title === 'string' ? data.title : '' };
+      } catch {
+        return { thumbnailUrl: '', title: '' };
+      }
+    }
 
     function escapeHtml(str) {
       return String(str ?? '')
@@ -637,8 +837,9 @@
 
     async function loadAllCollections() {
       try {
-        const [boilersSnap, docsSnap, rulesSnap, usersSnap] = await Promise.all([
+        const [boilersSnap, videosSnap, docsSnap, rulesSnap, usersSnap] = await Promise.all([
           getDocs(collection(db, 'boilers')),
+          getDocs(collection(db, 'videos')),
           getDocs(collection(db, 'docs')),
           getDocs(collection(db, 'rules')),
           getDocs(collection(db, 'users'))
@@ -647,6 +848,9 @@
         state.boilers = boilersSnap.docs
           .map(d => d.data())
           .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'cs'));
+        state.videos = videosSnap.docs
+          .map(d => d.data())
+          .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
         state.docs = docsSnap.docs
           .map(d => d.data())
           .sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'cs'));
@@ -786,8 +990,75 @@
       }
     }
 
+    function renderVideosSection() {
+      document.getElementById('countVideos').textContent = state.videos.length;
+
+      // Aktualizace návrhů kategorií podle vytvořených kotlů
+      const datalist = document.getElementById('videoCategorySuggestions');
+      const defaults = ['Obecné', 'COMFORT', 'GREEN', 'GREEN COMBI', 'LAMBDA', 'Servis a diagnostika', 'Příslušenství'];
+      const boilerNames = state.boilers.map(b => b.name).filter(Boolean);
+      const uniqueCats = Array.from(new Set([...boilerNames, ...defaults]));
+      datalist.innerHTML = uniqueCats.map(c => `<option value="${escapeHtml(c)}"></option>`).join('');
+
+      const list = document.getElementById('firestoreVideosList');
+      if (state.videos.length === 0) {
+        list.innerHTML = '<p class="col-span-full text-xs text-slate-400 text-center py-8">Zatím zde nejsou žádné video návody. Vložte odkaz z YouTube nebo Vimeo ve formuláři vlevo.</p>';
+        return;
+      }
+
+      const audienceMeta = {
+        both: { label: '👥 Společně (zákazník + topenář)', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
+        customer: { label: '🏠 Pouze zákazník', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+        technician: { label: '🔧 Pouze topenář', cls: 'bg-amber-50 text-amber-700 border-amber-200' }
+      };
+
+      list.innerHTML = state.videos.map(v => {
+        const aud = audienceMeta[v.audience] || audienceMeta.both;
+        const platBadge = v.platform === 'vimeo'
+          ? '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-sky-600 text-white">Vimeo</span>'
+          : '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-red-600 text-white">YouTube</span>';
+
+        const previewHtml = v.thumbnailUrl
+          ? `<img src="${escapeHtml(v.thumbnailUrl)}" alt="${escapeHtml(v.title)}" class="w-full h-full object-cover" loading="lazy" />`
+          : `<iframe src="${escapeHtml(v.embedUrl)}" class="w-full h-full" frameborder="0" allowfullscreen loading="lazy"></iframe>`;
+
+        return `
+          <div class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50/60 flex flex-col">
+            <div class="aspect-video w-full bg-slate-900 relative overflow-hidden">
+              ${previewHtml}
+              <div class="absolute top-2 left-2 flex items-center gap-1.5">
+                ${platBadge}
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-900/80 text-white">${escapeHtml(v.category)}</span>
+              </div>
+            </div>
+            <div class="p-3 flex-1 flex flex-col justify-between gap-2.5">
+              <div class="space-y-1">
+                <div class="text-xs font-semibold text-slate-900 leading-snug">${escapeHtml(v.title)}</div>
+                ${v.description ? `<p class="text-[11px] text-slate-500 line-clamp-2">${escapeHtml(v.description)}</p>` : ''}
+                <div>
+                  <span class="inline-block text-[10px] font-medium px-2 py-0.5 rounded-full border ${aud.cls}">${aud.label}</span>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-1.5 pt-2 border-t border-slate-200">
+                <select data-change-video-audience="${escapeHtml(v.id)}" class="text-[11px] border border-slate-300 rounded-md px-1.5 py-1 bg-white">
+                  <option value="both" ${v.audience === 'both' ? 'selected' : ''}>Společně</option>
+                  <option value="customer" ${v.audience === 'customer' ? 'selected' : ''}>Zákazník</option>
+                  <option value="technician" ${v.audience === 'technician' ? 'selected' : ''}>Topenář</option>
+                </select>
+                <div class="flex items-center gap-1">
+                  <button type="button" data-edit-video="${escapeHtml(v.id)}" class="text-[11px] px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100">Upravit</button>
+                  <button type="button" data-del-video="${escapeHtml(v.id)}" class="text-[11px] px-2 py-1 rounded border border-red-200 text-red-700 bg-red-50 hover:bg-red-100">Smazat</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
     function renderDashboard() {
       renderBoilersSection();
+      renderVideosSection();
       document.getElementById('countDocs').textContent = state.docs.length;
       document.getElementById('countRules').textContent = state.rules.length;
       document.getElementById('countUsers').textContent = state.users.length;
@@ -1012,10 +1283,154 @@
         btn.className = 'admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-blaze-600 text-white';
 
         document.getElementById('tabPanelBoilers').classList.toggle('hidden', tab !== 'boilers');
+        document.getElementById('tabPanelVideos').classList.toggle('hidden', tab !== 'videos');
         document.getElementById('tabPanelDocs').classList.toggle('hidden', tab !== 'docs');
         document.getElementById('tabPanelRules').classList.toggle('hidden', tab !== 'rules');
         document.getElementById('tabPanelUsers').classList.toggle('hidden', tab !== 'users');
       });
+    });
+
+    // Živý náhled při vložení YouTube / Vimeo odkazu
+    document.getElementById('videoUrlInput').addEventListener('input', async (e) => {
+      const parsed = parseVideoUrl(e.target.value);
+      const previewBox = document.getElementById('videoLivePreview');
+      const iframe = document.getElementById('videoPreviewIframe');
+      const badge = document.getElementById('videoPlatformBadge');
+      const hint = document.getElementById('videoUrlHint');
+
+      if (!parsed) {
+        previewBox.classList.add('hidden');
+        iframe.src = '';
+        badge.classList.add('hidden');
+        hint.textContent = e.target.value.trim()
+          ? 'Neplatný odkaz — vložte prosím platnou URL z YouTube nebo Vimeo.'
+          : 'Vložte URL z YouTube (watch, youtu.be, shorts) nebo Vimeo — náhled se zobrazí automaticky.';
+        hint.className = e.target.value.trim() ? 'text-[11px] text-red-600 mt-1' : 'text-[11px] text-slate-500 mt-1';
+        return;
+      }
+
+      iframe.src = parsed.embedUrl;
+      previewBox.classList.remove('hidden');
+      badge.classList.remove('hidden');
+      if (parsed.platform === 'vimeo') {
+        badge.textContent = 'Vimeo';
+        badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-200';
+      } else {
+        badge.textContent = 'YouTube';
+        badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-800 border border-red-200';
+      }
+      hint.textContent = `Rozpoznáno: ${parsed.platform.toUpperCase()} (ID: ${parsed.videoId})`;
+      hint.className = 'text-[11px] text-emerald-700 mt-1';
+
+      if (parsed.platform === 'vimeo' && !document.getElementById('videoTitleInput').value.trim()) {
+        const meta = await fetchVimeoThumbnail(parsed.url);
+        if (meta.title && !document.getElementById('videoTitleInput').value.trim()) {
+          document.getElementById('videoTitleInput').value = meta.title;
+        }
+      }
+    });
+
+    // Uložení video návodu
+    document.getElementById('videoForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const parsed = parseVideoUrl(document.getElementById('videoUrlInput').value);
+      if (!parsed) {
+        showNotice('Zadejte platný odkaz na YouTube nebo Vimeo video.', 'error');
+        return;
+      }
+
+      const editId = document.getElementById('videoEditId').value.trim();
+      const existing = editId ? state.videos.find(v => v.id === editId) : null;
+      const today = new Date().toISOString().slice(0, 10);
+      const id = editId || `vid-${parsed.platform}-${slugify(parsed.videoId)}-${Date.now().toString(36)}`.slice(0, 120);
+      const audience = document.querySelector('input[name="videoAudience"]:checked')?.value || 'both';
+
+      let thumbnailUrl = parsed.thumbnailUrl;
+      if (parsed.platform === 'vimeo') {
+        const vimeoMeta = await fetchVimeoThumbnail(parsed.url);
+        thumbnailUrl = vimeoMeta.thumbnailUrl || existing?.thumbnailUrl || '';
+      }
+
+      const payload = {
+        id,
+        title: document.getElementById('videoTitleInput').value.trim().slice(0, 200),
+        url: parsed.url.slice(0, 500),
+        platform: parsed.platform,
+        videoId: parsed.videoId.slice(0, 64),
+        embedUrl: parsed.embedUrl.slice(0, 500),
+        thumbnailUrl: thumbnailUrl.slice(0, 500),
+        category: document.getElementById('videoCategoryInput').value.trim().slice(0, 100) || 'Obecné',
+        description: document.getElementById('videoDescInput').value.trim().slice(0, 500),
+        audience,
+        createdAt: existing?.createdAt || today,
+        updatedAt: today
+      };
+
+      try {
+        await setDoc(doc(db, 'videos', id), payload);
+        showNotice(`Video návod „${payload.title}“ byl uložen do Firestore.`);
+        document.getElementById('videoResetBtn').click();
+        await loadAllCollections();
+      } catch (err) {
+        showNotice(`Chyba ukládání videa: ${err.message}`, 'error');
+      }
+    });
+
+    document.getElementById('videoResetBtn').addEventListener('click', () => {
+      document.getElementById('videoEditId').value = '';
+      document.getElementById('videoForm').reset();
+      document.getElementById('videoCategoryInput').value = 'Obecné';
+      document.getElementById('videoLivePreview').classList.add('hidden');
+      document.getElementById('videoPreviewIframe').src = '';
+      document.getElementById('videoPlatformBadge').classList.add('hidden');
+      document.getElementById('videoUrlHint').textContent = 'Vložte URL z YouTube (watch, youtu.be, shorts) nebo Vimeo — náhled se zobrazí automaticky.';
+      document.getElementById('videoUrlHint').className = 'text-[11px] text-slate-500 mt-1';
+    });
+
+    document.getElementById('firestoreVideosList').addEventListener('change', async (e) => {
+      const vidId = e.target.getAttribute('data-change-video-audience');
+      if (!vidId) return;
+      const v = state.videos.find(item => item.id === vidId);
+      if (!v) return;
+      try {
+        await setDoc(doc(db, 'videos', v.id), {
+          ...v,
+          audience: e.target.value,
+          updatedAt: new Date().toISOString().slice(0, 10)
+        });
+        showNotice(`Viditelnost videa „${v.title}“ byla změněna.`);
+        await loadAllCollections();
+      } catch (err) {
+        showNotice(`Chyba změny viditelnosti videa: ${err.message}`, 'error');
+      }
+    });
+
+    document.getElementById('firestoreVideosList').addEventListener('click', async (e) => {
+      const editId = e.target.getAttribute('data-edit-video');
+      if (editId) {
+        const v = state.videos.find(item => item.id === editId);
+        if (!v) return;
+        document.getElementById('videoEditId').value = v.id;
+        document.getElementById('videoUrlInput').value = v.url || '';
+        document.getElementById('videoTitleInput').value = v.title || '';
+        document.getElementById('videoCategoryInput').value = v.category || 'Obecné';
+        document.getElementById('videoDescInput').value = v.description || '';
+        const radio = document.querySelector(`input[name="videoAudience"][value="${v.audience}"]`);
+        if (radio) radio.checked = true;
+        document.getElementById('videoUrlInput').dispatchEvent(new Event('input'));
+        return;
+      }
+
+      const delId = e.target.getAttribute('data-del-video');
+      if (delId && confirm(`Opravdu smazat video návod ${delId}?`)) {
+        try {
+          await deleteDoc(doc(db, 'videos', delId));
+          showNotice(`Video návod ${delId} smazán.`);
+          await loadAllCollections();
+        } catch (err) {
+          showNotice(`Chyba mazání videa: ${err.message}`, 'error');
+        }
+      }
     });
 
     // Modál: Přidat kotel / příslušenství (+)
