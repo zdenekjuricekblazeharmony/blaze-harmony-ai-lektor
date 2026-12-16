@@ -272,6 +272,11 @@
     </main>
   </div>
 
+  <!-- Patička webu (spravovaná z administrace přes Firestore settings/footer) -->
+  <footer id="siteFooter" class="hidden bg-slate-900 text-slate-300 border-t border-slate-800 px-3 sm:px-5 py-2.5 text-[11px] shrink-0">
+    <div id="siteFooterContent" class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3"></div>
+  </footer>
+
   <!-- MODÁLNÍ OKNO: API klíč a nastavení modelu -->
   <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4 border border-slate-200">
@@ -531,6 +536,7 @@
       DOCS: 'bh_lektor_docs_v1',
       BOILERS: 'bh_lektor_boilers_v1',
       RULES: 'bh_lektor_rules_v1',
+      FOOTER: 'bh_lektor_footer_v1',
       MESSAGES: 'bh_lektor_messages_v1',
       MODEL: 'bh_lektor_model_v1',
       API_KEY: 'bh_lektor_api_key_v1',
@@ -628,6 +634,7 @@
       docs: [],
       boilers: [],
       rules: [],
+      footer: null,
       videos: [],
       videoCategoryFilter: 'Vše',
       videoSearchQuery: '',
@@ -664,6 +671,7 @@
 
       state.boilers = Array.isArray(savedBoilers) ? savedBoilers : [];
       state.rules = Array.isArray(savedRules) ? savedRules : [];
+      state.footer = safeJsonParse(localStorage.getItem(STORAGE_KEYS.FOOTER), null);
 
       state.messages = Array.isArray(savedMessages) && savedMessages.length > 0
         ? savedMessages.map(m => (m && m.id === 'welcome-msg' ? Object.assign({}, WELCOME_MESSAGE, { timestamp: m.timestamp || new Date().toISOString() }) : m))
@@ -681,6 +689,9 @@
       localStorage.setItem(STORAGE_KEYS.DOCS, JSON.stringify(state.docs));
       localStorage.setItem(STORAGE_KEYS.BOILERS, JSON.stringify(state.boilers));
       localStorage.setItem(STORAGE_KEYS.RULES, JSON.stringify(state.rules));
+      if (state.footer) {
+        localStorage.setItem(STORAGE_KEYS.FOOTER, JSON.stringify(state.footer));
+      }
       localStorage.setItem(STORAGE_KEYS.MESSAGES, JSON.stringify(state.messages));
       localStorage.setItem(STORAGE_KEYS.MODEL, state.model);
       localStorage.setItem(STORAGE_KEYS.API_KEY, state.apiKey);
@@ -1218,6 +1229,41 @@
     // =========================================================================
     // 9. RENDEROVÁNÍ UI
     // =========================================================================
+    function renderSiteFooter() {
+      const footerEl = document.getElementById('siteFooter');
+      const contentEl = document.getElementById('siteFooterContent');
+      if (!footerEl || !contentEl) return;
+
+      const f = state.footer;
+      if (!f || f.enabled === false) {
+        footerEl.classList.add('hidden');
+        return;
+      }
+
+      const contacts = [];
+      if (f.phone) {
+        contacts.push(`<a href="tel:${escapeHtml(f.phone.replace(/\s+/g, ''))}" class="hover:text-white transition">📞 ${escapeHtml(f.phone)}</a>`);
+      }
+      if (f.email) {
+        contacts.push(`<a href="mailto:${escapeHtml(f.email)}" class="hover:text-white transition">✉️ ${escapeHtml(f.email)}</a>`);
+      }
+      if (f.websiteUrl && f.websiteUrl.startsWith('https://')) {
+        contacts.push(`<a href="${escapeHtml(f.websiteUrl)}" target="_blank" rel="noopener" class="text-blaze-400 hover:text-blaze-300 underline transition">🌐 ${escapeHtml(f.websiteLabel || f.websiteUrl)}</a>`);
+      }
+
+      contentEl.innerHTML = `
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          ${f.companyName ? `<strong class="text-white font-semibold">${escapeHtml(f.companyName)}</strong>` : ''}
+          ${f.text ? `<span class="text-slate-400">${escapeHtml(f.text)}</span>` : ''}
+        </div>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-300">
+          ${contacts.join('')}
+          ${f.copyright ? `<span class="text-slate-500">${escapeHtml(f.copyright)}</span>` : ''}
+        </div>
+      `;
+      footerEl.classList.remove('hidden');
+    }
+
     function renderAll() {
       const syncUrlEl = document.getElementById('remoteSyncUrl');
       if (syncUrlEl) syncUrlEl.value = state.syncUrl || DEFAULT_SYNC_URL;
@@ -1229,6 +1275,7 @@
       renderChat();
       renderRules();
       renderVideosGallery();
+      renderSiteFooter();
     }
 
     function renderApiBadge() {
@@ -1840,12 +1887,18 @@
             ? query(collection(db, 'videos'), where('audience', 'in', ['both', 'technician']))
             : query(collection(db, 'videos'), where('audience', 'in', ['both', 'customer']));
 
-        const [docsSnap, rulesSnap, videosSnap, boilersSnap] = await Promise.all([
+        const [docsSnap, rulesSnap, videosSnap, boilersSnap, footerSnap] = await Promise.all([
           getDocs(docsQuery),
           getDocs(rulesQuery),
           getDocs(videosQuery).catch(() => ({ forEach: () => {} })),
-          getDocs(collection(db, 'boilers')).catch(() => ({ forEach: () => {} }))
+          getDocs(collection(db, 'boilers')).catch(() => ({ forEach: () => {} })),
+          getDoc(doc(db, 'settings', 'footer')).catch(() => null)
         ]);
+
+        if (footerSnap && footerSnap.exists()) {
+          state.footer = footerSnap.data();
+          renderSiteFooter();
+        }
 
         const loadedBoilers = [];
         boilersSnap.forEach(snap => {

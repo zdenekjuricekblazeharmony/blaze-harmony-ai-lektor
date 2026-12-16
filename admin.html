@@ -241,6 +241,9 @@
         <button data-tab="users" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">
           👥 Uživatelé a role (<span id="countUsers">0</span>)
         </button>
+        <button data-tab="footer" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">
+          🦶 Patička (Footer)
+        </button>
       </div>
 
       <!-- ZÁLOŽKA 0 (HLAVNÍ): KOTLE, PŘÍSLUŠENSTVÍ & PDF NÁVODY -->
@@ -614,6 +617,74 @@
           <div id="firestoreVideosList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
         </div>
       </div>
+
+      <!-- ZÁLOŽKA: PATIČKA WEBU (FOOTER) -->
+      <div id="tabPanelFooter" class="hidden grid grid-cols-1 lg:grid-cols-[440px_1fr] gap-5">
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4 h-fit">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">🦶 Snadné nastavení patičky webu (Footer)</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">
+              Patička se ukládá do Firestore (<code>settings/footer</code>) a automaticky se zobrazuje dole na hlavní stránce AI Lektora.
+            </p>
+          </div>
+
+          <form id="footerForm" class="space-y-3">
+            <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+              <input id="footerEnabledCheck" type="checkbox" checked class="rounded border-slate-300 text-blaze-600" />
+              <span class="text-xs font-semibold text-slate-800">Zobrazovat patičku na webu</span>
+            </label>
+
+            <div>
+              <label for="footerCompanyInput" class="block text-xs font-medium text-slate-700 mb-1">Název firmy / nadpis</label>
+              <input id="footerCompanyInput" type="text" maxlength="150" placeholder="BLAZE HARMONY s.r.o." class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500" />
+            </div>
+
+            <div>
+              <label for="footerTextInput" class="block text-xs font-medium text-slate-700 mb-1">Krátký text / poznámka</label>
+              <textarea id="footerTextInput" rows="2" maxlength="500" placeholder="Oficiální technická podpora a AI Lektor pro kotle BLAZE HARMONY." class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500"></textarea>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label for="footerPhoneInput" class="block text-xs font-medium text-slate-700 mb-1">Telefon</label>
+                <input id="footerPhoneInput" type="text" maxlength="60" placeholder="+420 123 456 789" class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500" />
+              </div>
+              <div>
+                <label for="footerEmailInput" class="block text-xs font-medium text-slate-700 mb-1">E-mail</label>
+                <input id="footerEmailInput" type="email" maxlength="150" placeholder="servis@blazeharmony.com" class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label for="footerWebsiteUrlInput" class="block text-xs font-medium text-slate-700 mb-1">Odkaz na web (https://...)</label>
+                <input id="footerWebsiteUrlInput" type="url" maxlength="300" placeholder="https://www.blazeharmony.com" class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500" />
+              </div>
+              <div>
+                <label for="footerWebsiteLabelInput" class="block text-xs font-medium text-slate-700 mb-1">Text odkazu</label>
+                <input id="footerWebsiteLabelInput" type="text" maxlength="100" placeholder="www.blazeharmony.com" class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500" />
+              </div>
+            </div>
+
+            <div>
+              <label for="footerCopyrightInput" class="block text-xs font-medium text-slate-700 mb-1">Copyright</label>
+              <input id="footerCopyrightInput" type="text" maxlength="150" placeholder="© 2026 BLAZE HARMONY" class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500" />
+            </div>
+
+            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-blaze-600 hover:bg-blaze-700 text-white text-xs font-semibold transition">
+              💾 Uložit patičku do Firestore
+            </button>
+          </form>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3 h-fit">
+          <h3 class="text-sm font-semibold text-slate-900">Živý náhled patičky na hlavní stránce</h3>
+          <p class="text-xs text-slate-500">Takto uvidí patičku zákazníci a topenáři ve spodní části webu:</p>
+          <div id="footerLivePreviewWrap" class="rounded-xl overflow-hidden border border-slate-300 shadow-xs">
+            <div id="footerLivePreview" class="bg-slate-900 text-slate-300 px-4 py-3 text-xs"></div>
+          </div>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -827,7 +898,18 @@
       videos: [],
       docs: [],
       rules: [],
-      users: []
+      users: [],
+      footer: {
+        enabled: true,
+        companyName: 'BLAZE HARMONY',
+        text: 'Technický AI asistent a video návody pro zákazníky i topenáře.',
+        phone: '',
+        email: '',
+        websiteUrl: 'https://www.blazeharmony.com',
+        websiteLabel: 'www.blazeharmony.com',
+        copyright: '© 2026 BLAZE HARMONY',
+        updatedAt: '2026-12-16'
+      }
     };
 
     function parseVideoUrl(rawUrl) {
@@ -983,13 +1065,18 @@
 
     async function loadAllCollections() {
       try {
-        const [boilersSnap, videosSnap, docsSnap, rulesSnap, usersSnap] = await Promise.all([
+        const [boilersSnap, videosSnap, docsSnap, rulesSnap, usersSnap, footerSnap] = await Promise.all([
           getDocs(collection(db, 'boilers')),
           getDocs(collection(db, 'videos')),
           getDocs(collection(db, 'docs')),
           getDocs(collection(db, 'rules')),
-          getDocs(collection(db, 'users'))
+          getDocs(collection(db, 'users')),
+          getDoc(doc(db, 'settings', 'footer')).catch(() => null)
         ]);
+
+        if (footerSnap && footerSnap.exists()) {
+          state.footer = { ...state.footer, ...footerSnap.data() };
+        }
 
         state.boilers = boilersSnap.docs
           .map(d => d.data())
@@ -1219,9 +1306,58 @@
       }).join('');
     }
 
+    function renderFooterEditor() {
+      const f = state.footer;
+      document.getElementById('footerEnabledCheck').checked = f.enabled !== false;
+      document.getElementById('footerCompanyInput').value = f.companyName || '';
+      document.getElementById('footerTextInput').value = f.text || '';
+      document.getElementById('footerPhoneInput').value = f.phone || '';
+      document.getElementById('footerEmailInput').value = f.email || '';
+      document.getElementById('footerWebsiteUrlInput').value = f.websiteUrl || '';
+      document.getElementById('footerWebsiteLabelInput').value = f.websiteLabel || '';
+      document.getElementById('footerCopyrightInput').value = f.copyright || '';
+      renderFooterLivePreview();
+    }
+
+    function renderFooterLivePreview() {
+      const preview = document.getElementById('footerLivePreview');
+      const enabled = document.getElementById('footerEnabledCheck').checked;
+      const companyName = document.getElementById('footerCompanyInput').value.trim();
+      const text = document.getElementById('footerTextInput').value.trim();
+      const phone = document.getElementById('footerPhoneInput').value.trim();
+      const email = document.getElementById('footerEmailInput').value.trim();
+      const websiteUrl = document.getElementById('footerWebsiteUrlInput').value.trim();
+      const websiteLabel = document.getElementById('footerWebsiteLabelInput').value.trim() || websiteUrl;
+      const copyright = document.getElementById('footerCopyrightInput').value.trim();
+
+      if (!enabled) {
+        preview.innerHTML = '<div class="text-slate-400 italic text-center py-2">Patička je aktuálně vypnutá (na webu se nebude zobrazovat).</div>';
+        return;
+      }
+
+      const contacts = [];
+      if (phone) contacts.push(`<span>📞 ${escapeHtml(phone)}</span>`);
+      if (email) contacts.push(`<span>✉️ ${escapeHtml(email)}</span>`);
+      if (websiteUrl) contacts.push(`<span class="text-blaze-400 underline">🌐 ${escapeHtml(websiteLabel)}</span>`);
+
+      preview.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div class="space-y-0.5">
+            ${companyName ? `<div class="font-semibold text-white">${escapeHtml(companyName)}</div>` : ''}
+            ${text ? `<div class="text-slate-400 text-[11px]">${escapeHtml(text)}</div>` : ''}
+          </div>
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-300">
+            ${contacts.join('')}
+            ${copyright ? `<span class="text-slate-500">${escapeHtml(copyright)}</span>` : ''}
+          </div>
+        </div>
+      `;
+    }
+
     function renderDashboard() {
       renderBoilersSection();
       renderVideosSection();
+      renderFooterEditor();
       document.getElementById('countDocs').textContent = state.docs.length;
       document.getElementById('countRules').textContent = state.rules.length;
       document.getElementById('countUsers').textContent = state.users.length;
@@ -1590,7 +1726,44 @@
         document.getElementById('tabPanelDocs').classList.toggle('hidden', tab !== 'docs');
         document.getElementById('tabPanelRules').classList.toggle('hidden', tab !== 'rules');
         document.getElementById('tabPanelUsers').classList.toggle('hidden', tab !== 'users');
+        document.getElementById('tabPanelFooter').classList.toggle('hidden', tab !== 'footer');
       });
+    });
+
+    // Živý náhled a uložení patičky (Footer)
+    ['footerEnabledCheck', 'footerCompanyInput', 'footerTextInput', 'footerPhoneInput', 'footerEmailInput', 'footerWebsiteUrlInput', 'footerWebsiteLabelInput', 'footerCopyrightInput']
+      .forEach(id => {
+        document.getElementById(id).addEventListener('input', renderFooterLivePreview);
+        document.getElementById(id).addEventListener('change', renderFooterLivePreview);
+      });
+
+    document.getElementById('footerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const rawUrl = document.getElementById('footerWebsiteUrlInput').value.trim();
+      if (rawUrl && !rawUrl.startsWith('https://')) {
+        showNotice('Odkaz na web musí začínat na https:// (nebo pole ponechte prázdné).', 'error');
+        return;
+      }
+
+      const payload = {
+        enabled: document.getElementById('footerEnabledCheck').checked,
+        companyName: document.getElementById('footerCompanyInput').value.trim().slice(0, 150),
+        text: document.getElementById('footerTextInput').value.trim().slice(0, 500),
+        phone: document.getElementById('footerPhoneInput').value.trim().slice(0, 60),
+        email: document.getElementById('footerEmailInput').value.trim().slice(0, 150),
+        websiteUrl: rawUrl.slice(0, 300),
+        websiteLabel: document.getElementById('footerWebsiteLabelInput').value.trim().slice(0, 100),
+        copyright: document.getElementById('footerCopyrightInput').value.trim().slice(0, 150),
+        updatedAt: new Date().toISOString().slice(0, 10)
+      };
+
+      try {
+        await setDoc(doc(db, 'settings', 'footer'), payload);
+        state.footer = payload;
+        showNotice('Patička webu byla uložena do Firestore a ihned se projeví na hlavní stránce.');
+      } catch (err) {
+        showNotice(`Chyba ukládání patičky: ${err.message}`, 'error');
+      }
     });
 
     // Živý náhled při vložení YouTube / Vimeo odkazu

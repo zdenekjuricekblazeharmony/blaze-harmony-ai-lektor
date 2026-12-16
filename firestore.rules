@@ -77,6 +77,19 @@ rules_version = '2';
 //   - createdAt: string (required, immutable, ISO 8601 date/datetime, 10..64 chars) - Creation date/time
 //   - updatedAt: string (required, ISO 8601 date/datetime, 10..64 chars) - Last update date/time
 //
+// Collection: settings
+// Document ID: footer (singleton public site footer configuration)
+// Fields:
+//   - enabled: bool (required) - Whether the public footer is displayed
+//   - companyName: string (required, 0..150 chars) - Company display name
+//   - text: string (required, 0..500 chars) - Footer informational text
+//   - phone: string (required, 0..60 chars) - Public contact phone number
+//   - email: string (required, 0..150 chars, '' or valid email format) - Public contact email
+//   - websiteUrl: string (required, 0..300 chars, '' or https:// URL 10..300 chars) - Public website URL
+//   - websiteLabel: string (required, 0..100 chars) - Display label for website link
+//   - copyright: string (required, 0..150 chars) - Copyright notice text
+//   - updatedAt: string (required, ISO 8601 date/datetime, 10..64 chars) - Last update date/time
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -257,6 +270,28 @@ service cloud.firestore {
         isValidDateString(data.updatedAt);
     }
 
+    function isValidFooterSettings(data) {
+      return hasRequiredFields(data, [
+          'enabled', 'companyName', 'text', 'phone', 'email',
+          'websiteUrl', 'websiteLabel', 'copyright', 'updatedAt'
+        ]) &&
+        hasOnlyAllowedFields(data, [
+          'enabled', 'companyName', 'text', 'phone', 'email',
+          'websiteUrl', 'websiteLabel', 'copyright', 'updatedAt'
+        ]) &&
+        data.enabled is bool &&
+        validStringLength(data.companyName, 0, 150) &&
+        validStringLength(data.text, 0, 500) &&
+        validStringLength(data.phone, 0, 60) &&
+        validStringLength(data.email, 0, 150) &&
+        (data.email == '' || isValidEmail(data.email)) &&
+        validStringLength(data.websiteUrl, 0, 300) &&
+        (data.websiteUrl == '' || isValidHttpsUrl(data.websiteUrl, 10, 300)) &&
+        validStringLength(data.websiteLabel, 0, 100) &&
+        validStringLength(data.copyright, 0, 150) &&
+        isValidDateString(data.updatedAt);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -342,6 +377,16 @@ service cloud.firestore {
       allow update: if isAdmin() &&
         isValidVideo(request.resource.data) &&
         areImmutableFieldsUnchanged(['id', 'createdAt']);
+      allow delete: if isAdmin();
+    }
+
+    // Public site footer configuration (exact singleton document settings/footer)
+    match /settings/footer {
+      // Public website footer shown to all visitors
+      allow read: if true;
+
+      // Only admins can create, update, or delete footer configuration
+      allow create, update: if isAdmin() && isValidFooterSettings(request.resource.data);
       allow delete: if isAdmin();
     }
 
