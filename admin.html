@@ -727,13 +727,38 @@
     const MAX_DOC_CONTENT_CHARS = 190000;
     let pdfjsLibPromise = null;
 
+    const PDFJS_SOURCES = [
+      {
+        lib: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs',
+        worker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs'
+      },
+      {
+        lib: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.9.155/pdf.min.mjs',
+        worker: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.9.155/pdf.worker.min.mjs'
+      },
+      {
+        lib: 'https://unpkg.com/pdfjs-dist@4.10.38/build/pdf.min.mjs',
+        worker: 'https://unpkg.com/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs'
+      }
+    ];
+
     async function loadPdfJs() {
       if (!pdfjsLibPromise) {
-        pdfjsLibPromise = import('https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.402/build/pdf.min.mjs')
-          .then((lib) => {
-            lib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.402/build/pdf.worker.min.mjs';
-            return lib;
-          });
+        pdfjsLibPromise = (async () => {
+          let lastErr = null;
+          for (const src of PDFJS_SOURCES) {
+            try {
+              const lib = await import(src.lib);
+              lib.GlobalWorkerOptions.workerSrc = src.worker;
+              return lib;
+            } catch (err) {
+              console.warn(`PDF.js zdroj selhal (${src.lib}):`, err);
+              lastErr = err;
+            }
+          }
+          pdfjsLibPromise = null;
+          throw lastErr || new Error('Nepodařilo se načíst knihovnu PDF.js ze žádného CDN.');
+        })();
       }
       return pdfjsLibPromise;
     }
