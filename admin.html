@@ -897,6 +897,27 @@
           <textarea id="quickPromptTextInput" rows="3" required maxlength="1000" placeholder="Např. Jak správně zatopit a uvést kotel do provozu podle návodu?" class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500"></textarea>
         </div>
 
+        <div>
+          <label for="quickPromptVideoUrlInput" class="block text-xs font-medium text-slate-700 mb-1">
+            🎬 Odkaz na video (YouTube nebo Vimeo — volitelné)
+          </label>
+          <input
+            id="quickPromptVideoUrlInput"
+            type="url"
+            maxlength="500"
+            placeholder="https://www.youtube.com/watch?v=... nebo https://vimeo.com/..."
+            class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500"
+          />
+          <p id="qpVideoHint" class="text-[11px] text-slate-500 mt-1">
+            Pokud vložíte odkaz na video, AI po kliknutí napíše odpověď a rovnou pod ní zobrazí toto video zákazníkovi i topenáři.
+          </p>
+          <div id="qpVideoPreviewBox" class="hidden mt-2 rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
+            <div class="aspect-video w-full">
+              <iframe id="qpVideoPreviewIframe" src="" class="w-full h-full" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+            </div>
+          </div>
+        </div>
+
         <div class="grid grid-cols-2 gap-3 items-center">
           <div>
             <label for="quickPromptOrderInput" class="block text-xs font-medium text-slate-700 mb-1">Pořadí (číslo)</label>
@@ -1483,8 +1504,10 @@
               <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${qp.enabled !== false ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}">
                 ${qp.enabled !== false ? 'Aktivní' : 'Skrytý'}
               </span>
+              ${qp.videoEmbedUrl ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${qp.videoPlatform === 'vimeo' ? 'bg-sky-50 text-sky-700 border border-sky-200' : 'bg-red-50 text-red-700 border border-red-200'}">🎬 ${qp.videoPlatform === 'vimeo' ? 'Vimeo video' : 'YouTube video'}</span>` : ''}
             </div>
             <p class="text-xs text-slate-600 pl-1"><strong>Dotaz pro AI:</strong> ${escapeHtml(qp.prompt)}</p>
+            ${qp.videoUrl ? `<p class="text-[11px] text-slate-500 pl-1 truncate">🎬 Video: <a href="${escapeHtml(qp.videoUrl)}" target="_blank" rel="noopener" class="text-blaze-600 hover:underline">${escapeHtml(qp.videoUrl)}</a></p>` : ''}
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <button type="button" data-edit-qp="${escapeHtml(qp.id)}" class="text-xs px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-medium">
@@ -1876,8 +1899,35 @@
       });
     });
 
-    // Správa rychlých dotazů (CRUD + výchozí sada)
+    // Správa rychlých dotazů (CRUD + výchozí sada + náhled videa)
     const quickPromptModal = document.getElementById('quickPromptModal');
+    const updateQuickPromptVideoPreview = (rawUrl) => {
+      const box = document.getElementById('qpVideoPreviewBox');
+      const iframe = document.getElementById('qpVideoPreviewIframe');
+      const hint = document.getElementById('qpVideoHint');
+      const val = String(rawUrl || '').trim();
+      if (!val) {
+        box.classList.add('hidden');
+        iframe.src = '';
+        hint.textContent = 'Pokud vložíte odkaz na video, AI po kliknutí napíše odpověď a rovnou pod ní zobrazí toto video zákazníkovi i topenáři.';
+        hint.className = 'text-[11px] text-slate-500 mt-1';
+        return null;
+      }
+      const parsed = parseVideoUrl(val);
+      if (!parsed) {
+        box.classList.add('hidden');
+        iframe.src = '';
+        hint.textContent = 'Neplatný odkaz — vložte prosím platnou URL z YouTube nebo Vimeo.';
+        hint.className = 'text-[11px] text-red-600 mt-1';
+        return null;
+      }
+      iframe.src = parsed.embedUrl;
+      box.classList.remove('hidden');
+      hint.textContent = `Rozpoznáno: ${parsed.platform.toUpperCase()} (ID: ${parsed.videoId}) — video se zobrazí přímo u odpovědi AI.`;
+      hint.className = 'text-[11px] text-emerald-700 mt-1 font-medium';
+      return parsed;
+    };
+
     const openQuickPromptModal = (item = null) => {
       document.getElementById('quickPromptForm').reset();
       if (item) {
@@ -1887,20 +1937,31 @@
         document.getElementById('quickPromptIconInput').value = item.icon || '🔥';
         document.getElementById('quickPromptLabelInput').value = item.label || '';
         document.getElementById('quickPromptTextInput').value = item.prompt || '';
+        document.getElementById('quickPromptVideoUrlInput').value = item.videoUrl || '';
         document.getElementById('quickPromptOrderInput').value = Number(item.order) || 1;
         document.getElementById('quickPromptEnabledCheck').checked = item.enabled !== false;
+        updateQuickPromptVideoPreview(item.videoUrl || '');
       } else {
         document.getElementById('quickPromptModalTitle').textContent = '＋ Nový rychlý dotaz';
         document.getElementById('quickPromptSubmitBtn').textContent = 'Vytvořit rychlý dotaz';
         document.getElementById('quickPromptEditId').value = '';
         document.getElementById('quickPromptIconInput').value = '🔥';
+        document.getElementById('quickPromptVideoUrlInput').value = '';
         document.getElementById('quickPromptOrderInput').value = state.quickPrompts.length + 1;
         document.getElementById('quickPromptEnabledCheck').checked = true;
+        updateQuickPromptVideoPreview('');
       }
       quickPromptModal.classList.remove('hidden');
       document.getElementById('quickPromptLabelInput').focus();
     };
-    const closeQuickPromptModal = () => quickPromptModal.classList.add('hidden');
+    const closeQuickPromptModal = () => {
+      quickPromptModal.classList.add('hidden');
+      document.getElementById('qpVideoPreviewIframe').src = '';
+    };
+
+    document.getElementById('quickPromptVideoUrlInput').addEventListener('input', (e) => {
+      updateQuickPromptVideoPreview(e.target.value);
+    });
 
     document.getElementById('openAddQuickPromptBtn').addEventListener('click', () => openQuickPromptModal(null));
     document.getElementById('closeQuickPromptModalBtn').addEventListener('click', closeQuickPromptModal);
@@ -1920,6 +1981,20 @@
       const icon = document.getElementById('quickPromptIconInput').value.trim().slice(0, 16);
       const order = Math.max(0, Math.min(9999, parseInt(document.getElementById('quickPromptOrderInput').value, 10) || 0));
       const enabled = document.getElementById('quickPromptEnabledCheck').checked;
+      const rawVideoUrl = document.getElementById('quickPromptVideoUrlInput').value.trim();
+      let videoUrl = '';
+      let videoEmbedUrl = '';
+      let videoPlatform = '';
+      if (rawVideoUrl) {
+        const parsedVideo = parseVideoUrl(rawVideoUrl);
+        if (!parsedVideo) {
+          showNotice('Zadaný odkaz na video není platná URL z YouTube nebo Vimeo.', 'error');
+          return;
+        }
+        videoUrl = parsedVideo.url.slice(0, 500);
+        videoEmbedUrl = parsedVideo.embedUrl.slice(0, 500);
+        videoPlatform = parsedVideo.platform;
+      }
       const today = new Date().toISOString().slice(0, 10);
       const id = editId || `qp-${slugify(label).slice(0, 60)}-${Date.now().toString(36)}`.slice(0, 120);
 
@@ -1931,6 +2006,9 @@
           prompt,
           order,
           enabled,
+          videoUrl,
+          videoEmbedUrl,
+          videoPlatform,
           createdAt: existing?.createdAt || today,
           updatedAt: today
         });

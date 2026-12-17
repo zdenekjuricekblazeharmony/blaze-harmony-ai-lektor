@@ -101,6 +101,9 @@ rules_version = '2';
 //   - enabled: bool (required) - Whether quick prompt button is active
 //   - createdAt: string (required, immutable, ISO 8601 date/datetime, 10..64 chars) - Creation date/time
 //   - updatedAt: string (required, ISO 8601 date/datetime, 10..64 chars) - Last update date/time
+//   - videoUrl: string (optional, '' or https:// URL 10..500 chars) - Optional source video URL
+//   - videoEmbedUrl: string (optional, '' or https:// URL 10..500 chars) - Optional embeddable video player URL
+//   - videoPlatform: string (optional, enum: '' | 'youtube' | 'vimeo') - Optional video hosting platform
 //
 // ===============================================================
 
@@ -309,7 +312,8 @@ service cloud.firestore {
           'id', 'icon', 'label', 'prompt', 'order', 'enabled', 'createdAt', 'updatedAt'
         ]) &&
         hasOnlyAllowedFields(data, [
-          'id', 'icon', 'label', 'prompt', 'order', 'enabled', 'createdAt', 'updatedAt'
+          'id', 'icon', 'label', 'prompt', 'order', 'enabled', 'createdAt', 'updatedAt',
+          'videoUrl', 'videoEmbedUrl', 'videoPlatform'
         ]) &&
         validStringLength(data.id, 1, 128) &&
         validStringLength(data.icon, 0, 16) &&
@@ -320,7 +324,10 @@ service cloud.firestore {
         data.order <= 9999 &&
         data.enabled is bool &&
         isValidDateString(data.createdAt) &&
-        isValidDateString(data.updatedAt);
+        isValidDateString(data.updatedAt) &&
+        (!('videoUrl' in data) || (data.videoUrl is string && (data.videoUrl == '' || isValidHttpsUrl(data.videoUrl, 10, 500)))) &&
+        (!('videoEmbedUrl' in data) || (data.videoEmbedUrl is string && (data.videoEmbedUrl == '' || isValidHttpsUrl(data.videoEmbedUrl, 10, 500)))) &&
+        (!('videoPlatform' in data) || (data.videoPlatform is string && data.videoPlatform in ['', 'youtube', 'vimeo']));
     }
 
     // ===============================================================
