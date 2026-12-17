@@ -1680,20 +1680,31 @@
                   <div class="space-y-2">
                     <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Rychlé dotazy na jedno kliknutí:</div>
                     <div class="flex flex-wrap gap-2">
-                      ${(state.quickPrompts.filter(q => q && q.enabled !== false).length > 0
-                        ? state.quickPrompts.filter(q => q && q.enabled !== false)
-                        : [
-                            { icon: '🔥', label: 'Jak správně zatopit kotel?', prompt: 'Jak správně zatopit a uvést kotel do provozu?' },
-                            { icon: '🎛️', label: 'Jak nastavit regulátor?', prompt: 'Jak nastavit základní parametry na regulátoru tohoto kotle?' },
-                            { icon: '⚠️', label: 'Diagnostika chybového hlášení', prompt: 'Jak postupovat při chybovém hlášení nebo alarmu na displeji?' },
-                            { icon: '🧹', label: 'Údržba a čištění kotle', prompt: 'Jak správně čistit a provádět pravidelnou údržbu kotle?' }
-                          ]
-                      ).map(q => `
-                        <button type="button" data-quick-prompt="${escapeHtml(q.prompt)}" data-quick-prompt-id="${escapeHtml(q.id || '')}" class="text-xs px-3 py-2 rounded-xl bg-slate-100 hover:bg-blaze-50 hover:text-blaze-800 hover:border-blaze-300 border border-slate-200 text-slate-700 font-medium transition text-left inline-flex items-center gap-1.5">
-                          <span>${q.icon ? `${escapeHtml(q.icon)} ` : ''}${escapeHtml(q.label)}</span>
-                          ${q.videoEmbedUrl ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-blaze-100 text-blaze-700 font-semibold">🎬 Video</span>' : ''}
-                        </button>
-                      `).join('')}
+                      ${(() => {
+                        const visiblePrompts = state.quickPrompts.filter(q => {
+                          if (!q || q.enabled === false) return false;
+                          const aud = q.audience || 'both';
+                          if (state.viewerRole === 'admin') return true;
+                          if (state.viewerRole === 'technician') return aud === 'both' || aud === 'technician';
+                          return aud === 'both' || aud === 'customer';
+                        });
+                        const list = visiblePrompts.length > 0
+                          ? visiblePrompts
+                          : (state.quickPrompts.length === 0
+                              ? [
+                                  { icon: '🔥', label: 'Jak správně zatopit kotel?', prompt: 'Jak správně zatopit a uvést kotel do provozu?' },
+                                  { icon: '🎛️', label: 'Jak nastavit regulátor?', prompt: 'Jak nastavit základní parametry na regulátoru tohoto kotle?' },
+                                  { icon: '⚠️', label: 'Diagnostika chybového hlášení', prompt: 'Jak postupovat při chybovém hlášení nebo alarmu na displeji?' },
+                                  { icon: '🧹', label: 'Údržba a čištění kotle', prompt: 'Jak správně čistit a provádět pravidelnou údržbu kotle?' }
+                                ]
+                              : []);
+                        return list.map(q => `
+                          <button type="button" data-quick-prompt="${escapeHtml(q.prompt)}" data-quick-prompt-id="${escapeHtml(q.id || '')}" class="text-xs px-3 py-2 rounded-xl bg-slate-100 hover:bg-blaze-50 hover:text-blaze-800 hover:border-blaze-300 border border-slate-200 text-slate-700 font-medium transition text-left inline-flex items-center gap-1.5">
+                            <span>${q.icon ? `${escapeHtml(q.icon)} ` : ''}${escapeHtml(q.label)}</span>
+                            ${q.videoEmbedUrl ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-blaze-100 text-blaze-700 font-semibold">🎬 Video</span>' : ''}
+                          </button>
+                        `).join('');
+                      })()}
                     </div>
                   </div>
                 </div>

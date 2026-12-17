@@ -918,6 +918,24 @@
           </div>
         </div>
 
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1.5">Komu se má tento rychlý dotaz zobrazovat?</label>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+            <label class="flex items-center gap-2 px-2.5 py-2 rounded-lg border border-slate-300 cursor-pointer has-[:checked]:border-blaze-500 has-[:checked]:bg-blaze-50">
+              <input type="radio" name="quickPromptAudience" value="both" checked class="text-blaze-600" />
+              <span class="text-xs font-medium">👥 Společně</span>
+            </label>
+            <label class="flex items-center gap-2 px-2.5 py-2 rounded-lg border border-slate-300 cursor-pointer has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50">
+              <input type="radio" name="quickPromptAudience" value="customer" class="text-emerald-600" />
+              <span class="text-xs font-medium">🏠 Zákazník</span>
+            </label>
+            <label class="flex items-center gap-2 px-2.5 py-2 rounded-lg border border-slate-300 cursor-pointer has-[:checked]:border-amber-500 has-[:checked]:bg-amber-50">
+              <input type="radio" name="quickPromptAudience" value="technician" class="text-amber-600" />
+              <span class="text-xs font-medium">🔧 Topenář</span>
+            </label>
+          </div>
+        </div>
+
         <div class="grid grid-cols-2 gap-3 items-center">
           <div>
             <label for="quickPromptOrderInput" class="block text-xs font-medium text-slate-700 mb-1">Pořadí (číslo)</label>
@@ -1492,7 +1510,15 @@
         return;
       }
 
-      list.innerHTML = state.quickPrompts.map(qp => `
+      const qpAudMeta = {
+        both: { label: '👥 Společně (zákazník + topenář)', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
+        customer: { label: '🏠 Pouze zákazník', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+        technician: { label: '🔧 Pouze topenář', cls: 'bg-amber-50 text-amber-700 border-amber-200' }
+      };
+
+      list.innerHTML = state.quickPrompts.map(qp => {
+        const aud = qpAudMeta[qp.audience] || qpAudMeta.both;
+        return `
         <div class="rounded-xl border border-slate-200 p-3.5 bg-slate-50/60 flex flex-wrap items-start justify-between gap-3">
           <div class="space-y-1.5 min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
@@ -1500,6 +1526,9 @@
               <span class="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-xl bg-white border border-slate-200 text-slate-800 font-semibold shadow-xs">
                 <span>${escapeHtml(qp.icon || '💬')}</span>
                 <span>${escapeHtml(qp.label)}</span>
+              </span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${aud.cls}">
+                ${aud.label}
               </span>
               <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${qp.enabled !== false ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}">
                 ${qp.enabled !== false ? 'Aktivní' : 'Skrytý'}
@@ -1518,7 +1547,8 @@
             </button>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function renderDashboard() {
@@ -1940,6 +1970,9 @@
         document.getElementById('quickPromptVideoUrlInput').value = item.videoUrl || '';
         document.getElementById('quickPromptOrderInput').value = Number(item.order) || 1;
         document.getElementById('quickPromptEnabledCheck').checked = item.enabled !== false;
+        const audVal = ['both', 'customer', 'technician'].includes(item.audience) ? item.audience : 'both';
+        const audRadio = document.querySelector(`input[name="quickPromptAudience"][value="${audVal}"]`);
+        if (audRadio) audRadio.checked = true;
         updateQuickPromptVideoPreview(item.videoUrl || '');
       } else {
         document.getElementById('quickPromptModalTitle').textContent = '＋ Nový rychlý dotaz';
@@ -1949,6 +1982,8 @@
         document.getElementById('quickPromptVideoUrlInput').value = '';
         document.getElementById('quickPromptOrderInput').value = state.quickPrompts.length + 1;
         document.getElementById('quickPromptEnabledCheck').checked = true;
+        const bothRadio = document.querySelector('input[name="quickPromptAudience"][value="both"]');
+        if (bothRadio) bothRadio.checked = true;
         updateQuickPromptVideoPreview('');
       }
       quickPromptModal.classList.remove('hidden');
@@ -1981,6 +2016,7 @@
       const icon = document.getElementById('quickPromptIconInput').value.trim().slice(0, 16);
       const order = Math.max(0, Math.min(9999, parseInt(document.getElementById('quickPromptOrderInput').value, 10) || 0));
       const enabled = document.getElementById('quickPromptEnabledCheck').checked;
+      const audience = document.querySelector('input[name="quickPromptAudience"]:checked')?.value || 'both';
       const rawVideoUrl = document.getElementById('quickPromptVideoUrlInput').value.trim();
       let videoUrl = '';
       let videoEmbedUrl = '';
@@ -2006,6 +2042,7 @@
           prompt,
           order,
           enabled,
+          audience,
           videoUrl,
           videoEmbedUrl,
           videoPlatform,

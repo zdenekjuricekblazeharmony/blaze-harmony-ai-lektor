@@ -104,6 +104,7 @@ rules_version = '2';
 //   - videoUrl: string (optional, '' or https:// URL 10..500 chars) - Optional source video URL
 //   - videoEmbedUrl: string (optional, '' or https:// URL 10..500 chars) - Optional embeddable video player URL
 //   - videoPlatform: string (optional, enum: '' | 'youtube' | 'vimeo') - Optional video hosting platform
+//   - audience: string (optional, enum: 'both' | 'customer' | 'technician') - Optional target audience tier
 //
 // ===============================================================
 
@@ -313,7 +314,7 @@ service cloud.firestore {
         ]) &&
         hasOnlyAllowedFields(data, [
           'id', 'icon', 'label', 'prompt', 'order', 'enabled', 'createdAt', 'updatedAt',
-          'videoUrl', 'videoEmbedUrl', 'videoPlatform'
+          'videoUrl', 'videoEmbedUrl', 'videoPlatform', 'audience'
         ]) &&
         validStringLength(data.id, 1, 128) &&
         validStringLength(data.icon, 0, 16) &&
@@ -327,7 +328,8 @@ service cloud.firestore {
         isValidDateString(data.updatedAt) &&
         (!('videoUrl' in data) || (data.videoUrl is string && (data.videoUrl == '' || isValidHttpsUrl(data.videoUrl, 10, 500)))) &&
         (!('videoEmbedUrl' in data) || (data.videoEmbedUrl is string && (data.videoEmbedUrl == '' || isValidHttpsUrl(data.videoEmbedUrl, 10, 500)))) &&
-        (!('videoPlatform' in data) || (data.videoPlatform is string && data.videoPlatform in ['', 'youtube', 'vimeo']));
+        (!('videoPlatform' in data) || (data.videoPlatform is string && data.videoPlatform in ['', 'youtube', 'vimeo'])) &&
+        (!('audience' in data) || (data.audience is string && data.audience in ['both', 'customer', 'technician']));
     }
 
     // ===============================================================
