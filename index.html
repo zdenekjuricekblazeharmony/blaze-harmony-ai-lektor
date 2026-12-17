@@ -567,6 +567,7 @@
       SELECTED_BOILER: 'bh_lektor_selected_boiler_v1',
       RULES: 'bh_lektor_rules_v1',
       FOOTER: 'bh_lektor_footer_v1',
+      QUICK_PROMPTS: 'bh_lektor_quick_prompts_v1',
       MESSAGES: 'bh_lektor_messages_v1',
       MODEL: 'bh_lektor_model_v1',
       API_KEY: 'bh_lektor_api_key_v1',
@@ -666,6 +667,7 @@
       selectedBoilerId: '',
       rules: [],
       footer: null,
+      quickPrompts: [],
       videos: [],
       videoCategoryFilter: 'Vše',
       videoSearchQuery: '',
@@ -704,6 +706,8 @@
       state.selectedBoilerId = localStorage.getItem(STORAGE_KEYS.SELECTED_BOILER) || '';
       state.rules = Array.isArray(savedRules) ? savedRules : [];
       state.footer = safeJsonParse(localStorage.getItem(STORAGE_KEYS.FOOTER), null);
+      const savedQuickPrompts = safeJsonParse(localStorage.getItem(STORAGE_KEYS.QUICK_PROMPTS), null);
+      state.quickPrompts = Array.isArray(savedQuickPrompts) ? savedQuickPrompts : [];
 
       state.messages = Array.isArray(savedMessages) && savedMessages.length > 0
         ? savedMessages.map(m => (m && m.id === 'welcome-msg' ? Object.assign({}, WELCOME_MESSAGE, { timestamp: m.timestamp || new Date().toISOString() }) : m))
@@ -725,6 +729,7 @@
       if (state.footer) {
         localStorage.setItem(STORAGE_KEYS.FOOTER, JSON.stringify(state.footer));
       }
+      localStorage.setItem(STORAGE_KEYS.QUICK_PROMPTS, JSON.stringify(state.quickPrompts));
       localStorage.setItem(STORAGE_KEYS.MESSAGES, JSON.stringify(state.messages));
       localStorage.setItem(STORAGE_KEYS.MODEL, state.model);
       localStorage.setItem(STORAGE_KEYS.API_KEY, state.apiKey);
@@ -1668,18 +1673,19 @@
                   <div class="space-y-2">
                     <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Rychlé dotazy na jedno kliknutí:</div>
                     <div class="flex flex-wrap gap-2">
-                      <button type="button" data-quick-prompt="Jak správně zatopit a uvést kotel do provozu?" class="text-xs px-3 py-2 rounded-xl bg-slate-100 hover:bg-blaze-50 hover:text-blaze-800 hover:border-blaze-300 border border-slate-200 text-slate-700 font-medium transition text-left">
-                        🔥 Jak správně zatopit kotel?
-                      </button>
-                      <button type="button" data-quick-prompt="Jak nastavit základní parametry na regulátoru tohoto kotle?" class="text-xs px-3 py-2 rounded-xl bg-slate-100 hover:bg-blaze-50 hover:text-blaze-800 hover:border-blaze-300 border border-slate-200 text-slate-700 font-medium transition text-left">
-                        🎛️ Jak nastavit regulátor?
-                      </button>
-                      <button type="button" data-quick-prompt="Jak postupovat při chybovém hlášení nebo alarmu na displeji?" class="text-xs px-3 py-2 rounded-xl bg-slate-100 hover:bg-blaze-50 hover:text-blaze-800 hover:border-blaze-300 border border-slate-200 text-slate-700 font-medium transition text-left">
-                        ⚠️ Diagnostika chybového hlášení
-                      </button>
-                      <button type="button" data-quick-prompt="Jak správně čistit a provádět pravidelnou údržbu kotle?" class="text-xs px-3 py-2 rounded-xl bg-slate-100 hover:bg-blaze-50 hover:text-blaze-800 hover:border-blaze-300 border border-slate-200 text-slate-700 font-medium transition text-left">
-                        🧹 Údržba a čištění kotle
-                      </button>
+                      ${(state.quickPrompts.filter(q => q && q.enabled !== false).length > 0
+                        ? state.quickPrompts.filter(q => q && q.enabled !== false)
+                        : [
+                            { icon: '🔥', label: 'Jak správně zatopit kotel?', prompt: 'Jak správně zatopit a uvést kotel do provozu?' },
+                            { icon: '🎛️', label: 'Jak nastavit regulátor?', prompt: 'Jak nastavit základní parametry na regulátoru tohoto kotle?' },
+                            { icon: '⚠️', label: 'Diagnostika chybového hlášení', prompt: 'Jak postupovat při chybovém hlášení nebo alarmu na displeji?' },
+                            { icon: '🧹', label: 'Údržba a čištění kotle', prompt: 'Jak správně čistit a provádět pravidelnou údržbu kotle?' }
+                          ]
+                      ).map(q => `
+                        <button type="button" data-quick-prompt="${escapeHtml(q.prompt)}" class="text-xs px-3 py-2 rounded-xl bg-slate-100 hover:bg-blaze-50 hover:text-blaze-800 hover:border-blaze-300 border border-slate-200 text-slate-700 font-medium transition text-left">
+                          ${q.icon ? `${escapeHtml(q.icon)} ` : ''}${escapeHtml(q.label)}
+                        </button>
+                      `).join('')}
                     </div>
                   </div>
                 </div>
@@ -2112,18 +2118,26 @@
             ? query(collection(db, 'videos'), where('audience', 'in', ['both', 'technician']))
             : query(collection(db, 'videos'), where('audience', 'in', ['both', 'customer']));
 
-        const [docsSnap, rulesSnap, videosSnap, boilersSnap, footerSnap] = await Promise.all([
+        const [docsSnap, rulesSnap, videosSnap, boilersSnap, footerSnap, quickPromptsSnap] = await Promise.all([
           getDocs(docsQuery),
           getDocs(rulesQuery),
           getDocs(videosQuery).catch(() => ({ forEach: () => {} })),
           getDocs(collection(db, 'boilers')).catch(() => ({ forEach: () => {} })),
-          getDoc(doc(db, 'settings', 'footer')).catch(() => null)
+          getDoc(doc(db, 'settings', 'footer')).catch(() => null),
+          getDocs(collection(db, 'quick_prompts')).catch(() => ({ forEach: () => {} }))
         ]);
 
         if (footerSnap && footerSnap.exists()) {
           state.footer = footerSnap.data();
           renderSiteFooter();
         }
+
+        const loadedQuickPrompts = [];
+        quickPromptsSnap.forEach(snap => {
+          const qp = snap.data();
+          if (qp && qp.label && qp.prompt) loadedQuickPrompts.push(qp);
+        });
+        state.quickPrompts = loadedQuickPrompts.sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
 
         const loadedBoilers = [];
         boilersSnap.forEach(snap => {

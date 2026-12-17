@@ -244,6 +244,9 @@
         <button data-tab="footer" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">
           🦶 Patička (Footer)
         </button>
+        <button data-tab="quickPrompts" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">
+          ⚡ Rychlé dotazy (<span id="countQuickPrompts">0</span>)
+        </button>
       </div>
 
       <!-- ZÁLOŽKA 0 (HLAVNÍ): KOTLE, PŘÍSLUŠENSTVÍ & PDF NÁVODY -->
@@ -685,6 +688,43 @@
           </div>
         </div>
       </div>
+
+      <!-- ZÁLOŽKA: RYCHLÉ DOTAZY NA JEDNO KLIKNUTÍ -->
+      <div id="tabPanelQuickPrompts" class="hidden space-y-4">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm sm:text-base font-semibold text-slate-900">⚡ Rychlé dotazy na jedno kliknutí</h3>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Tlačítka se zobrazují na hlavní stránce AI Lektora. Zákazníci a topenáři na ně mohou jedním kliknutím poslat dotaz AI.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              id="seedDefaultQuickPromptsBtn"
+              type="button"
+              class="text-xs px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-medium transition"
+            >
+              📥 Načíst výchozí 4 dotazy
+            </button>
+            <button
+              id="openAddQuickPromptBtn"
+              type="button"
+              title="Vytvořit nový rychlý dotaz"
+              class="px-3.5 py-2 rounded-xl bg-blaze-600 hover:bg-blaze-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition"
+            >
+              <span class="text-base leading-none">＋</span> Přidat rychlý dotaz
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-600">Vytvořené rychlé dotazy ve Firestore</h4>
+            <span class="text-[11px] text-slate-400">Řazeno podle pořadí</span>
+          </div>
+          <div id="firestoreQuickPromptsList" class="space-y-2.5"></div>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -819,6 +859,67 @@
     </div>
   </div>
 
+  <!-- MODÁL: Přidat / Upravit rychlý dotaz (+) -->
+  <div id="quickPromptModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-5 space-y-4 border border-slate-200">
+      <div class="flex items-center justify-between">
+        <h3 id="quickPromptModalTitle" class="text-base font-semibold text-slate-900">＋ Nový rychlý dotaz</h3>
+        <button id="closeQuickPromptModalBtn" type="button" class="text-slate-400 hover:text-slate-700 text-lg">✕</button>
+      </div>
+
+      <form id="quickPromptForm" class="space-y-3.5">
+        <input id="quickPromptEditId" type="hidden" value="" />
+
+        <div class="grid grid-cols-[100px_1fr] gap-2.5">
+          <div>
+            <label for="quickPromptIconInput" class="block text-xs font-medium text-slate-700 mb-1">Ikona</label>
+            <input id="quickPromptIconInput" type="text" maxlength="16" value="🔥" class="w-full text-sm text-center px-2 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500" />
+          </div>
+          <div>
+            <label for="quickPromptLabelInput" class="block text-xs font-medium text-slate-700 mb-1">Text na tlačítku</label>
+            <input id="quickPromptLabelInput" type="text" required maxlength="120" placeholder="Např. Jak správně zatopit kotel?" class="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 text-sm">
+          <span class="text-[11px] text-slate-500 mr-1">Rychlý výběr ikony:</span>
+          <button type="button" data-pick-icon="🔥" class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-100">🔥</button>
+          <button type="button" data-pick-icon="🎛️" class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-100">🎛️</button>
+          <button type="button" data-pick-icon="⚠️" class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-100">⚠️</button>
+          <button type="button" data-pick-icon="🧹" class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-100">🧹</button>
+          <button type="button" data-pick-icon="🔧" class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-100">🔧</button>
+          <button type="button" data-pick-icon="💡" class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-100">💡</button>
+          <button type="button" data-pick-icon="❓" class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-100">❓</button>
+        </div>
+
+        <div>
+          <label for="quickPromptTextInput" class="block text-xs font-medium text-slate-700 mb-1">Přesný dotaz odeslaný do AI Gemini</label>
+          <textarea id="quickPromptTextInput" rows="3" required maxlength="1000" placeholder="Např. Jak správně zatopit a uvést kotel do provozu podle návodu?" class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500"></textarea>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 items-center">
+          <div>
+            <label for="quickPromptOrderInput" class="block text-xs font-medium text-slate-700 mb-1">Pořadí (číslo)</label>
+            <input id="quickPromptOrderInput" type="number" min="0" max="9999" value="1" class="w-full text-sm px-3 py-1.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500" />
+          </div>
+          <label class="flex items-center gap-2 pt-5 cursor-pointer">
+            <input id="quickPromptEnabledCheck" type="checkbox" checked class="rounded border-slate-300 text-blaze-600" />
+            <span class="text-xs font-medium text-slate-700">Zobrazovat na webu</span>
+          </label>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="cancelQuickPromptBtn" type="button" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50">
+            Zrušit
+          </button>
+          <button id="quickPromptSubmitBtn" type="submit" class="px-4 py-2 rounded-lg bg-blaze-600 hover:bg-blaze-700 text-white text-xs font-semibold">
+            Uložit rychlý dotaz
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- MODÁL: Náhled extrahovaného PDF textu -->
   <div id="previewDocModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl max-w-3xl w-full max-h-[85vh] flex flex-col border border-slate-200">
@@ -899,6 +1000,7 @@
       docs: [],
       rules: [],
       users: [],
+      quickPrompts: [],
       footer: {
         enabled: true,
         companyName: 'BLAZE HARMONY',
@@ -1065,18 +1167,22 @@
 
     async function loadAllCollections() {
       try {
-        const [boilersSnap, videosSnap, docsSnap, rulesSnap, usersSnap, footerSnap] = await Promise.all([
+        const [boilersSnap, videosSnap, docsSnap, rulesSnap, usersSnap, footerSnap, quickPromptsSnap] = await Promise.all([
           getDocs(collection(db, 'boilers')),
           getDocs(collection(db, 'videos')),
           getDocs(collection(db, 'docs')),
           getDocs(collection(db, 'rules')),
           getDocs(collection(db, 'users')),
-          getDoc(doc(db, 'settings', 'footer')).catch(() => null)
+          getDoc(doc(db, 'settings', 'footer')).catch(() => null),
+          getDocs(collection(db, 'quick_prompts')).catch(() => ({ docs: [] }))
         ]);
 
         if (footerSnap && footerSnap.exists()) {
           state.footer = { ...state.footer, ...footerSnap.data() };
         }
+        state.quickPrompts = (quickPromptsSnap.docs || [])
+          .map(d => d.data())
+          .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
 
         state.boilers = boilersSnap.docs
           .map(d => d.data())
@@ -1354,10 +1460,49 @@
       `;
     }
 
+    function renderQuickPromptsSection() {
+      const countEl = document.getElementById('countQuickPrompts');
+      const list = document.getElementById('firestoreQuickPromptsList');
+      if (countEl) countEl.textContent = state.quickPrompts.length;
+      if (!list) return;
+
+      if (state.quickPrompts.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-8">Zatím jste nevytvořili žádné vlastní rychlé dotazy. Klikněte na <strong>＋ Přidat rychlý dotaz</strong> nebo <strong>📥 Načíst výchozí 4 dotazy</strong>.</p>';
+        return;
+      }
+
+      list.innerHTML = state.quickPrompts.map(qp => `
+        <div class="rounded-xl border border-slate-200 p-3.5 bg-slate-50/60 flex flex-wrap items-start justify-between gap-3">
+          <div class="space-y-1.5 min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">#${Number(qp.order) || 0}</span>
+              <span class="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-xl bg-white border border-slate-200 text-slate-800 font-semibold shadow-xs">
+                <span>${escapeHtml(qp.icon || '💬')}</span>
+                <span>${escapeHtml(qp.label)}</span>
+              </span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${qp.enabled !== false ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}">
+                ${qp.enabled !== false ? 'Aktivní' : 'Skrytý'}
+              </span>
+            </div>
+            <p class="text-xs text-slate-600 pl-1"><strong>Dotaz pro AI:</strong> ${escapeHtml(qp.prompt)}</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" data-edit-qp="${escapeHtml(qp.id)}" class="text-xs px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-medium">
+              ✏️ Upravit
+            </button>
+            <button type="button" data-del-qp="${escapeHtml(qp.id)}" class="text-xs px-2.5 py-1.5 rounded-lg border border-red-200 text-red-700 bg-red-50 hover:bg-red-100">
+              Smazat
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
     function renderDashboard() {
       renderBoilersSection();
       renderVideosSection();
       renderFooterEditor();
+      renderQuickPromptsSection();
       document.getElementById('countDocs').textContent = state.docs.length;
       document.getElementById('countRules').textContent = state.rules.length;
       document.getElementById('countUsers').textContent = state.users.length;
@@ -1727,7 +1872,118 @@
         document.getElementById('tabPanelRules').classList.toggle('hidden', tab !== 'rules');
         document.getElementById('tabPanelUsers').classList.toggle('hidden', tab !== 'users');
         document.getElementById('tabPanelFooter').classList.toggle('hidden', tab !== 'footer');
+        document.getElementById('tabPanelQuickPrompts').classList.toggle('hidden', tab !== 'quickPrompts');
       });
+    });
+
+    // Správa rychlých dotazů (CRUD + výchozí sada)
+    const quickPromptModal = document.getElementById('quickPromptModal');
+    const openQuickPromptModal = (item = null) => {
+      document.getElementById('quickPromptForm').reset();
+      if (item) {
+        document.getElementById('quickPromptModalTitle').textContent = '✏️ Upravit rychlý dotaz';
+        document.getElementById('quickPromptSubmitBtn').textContent = 'Uložit změny';
+        document.getElementById('quickPromptEditId').value = item.id;
+        document.getElementById('quickPromptIconInput').value = item.icon || '🔥';
+        document.getElementById('quickPromptLabelInput').value = item.label || '';
+        document.getElementById('quickPromptTextInput').value = item.prompt || '';
+        document.getElementById('quickPromptOrderInput').value = Number(item.order) || 1;
+        document.getElementById('quickPromptEnabledCheck').checked = item.enabled !== false;
+      } else {
+        document.getElementById('quickPromptModalTitle').textContent = '＋ Nový rychlý dotaz';
+        document.getElementById('quickPromptSubmitBtn').textContent = 'Vytvořit rychlý dotaz';
+        document.getElementById('quickPromptEditId').value = '';
+        document.getElementById('quickPromptIconInput').value = '🔥';
+        document.getElementById('quickPromptOrderInput').value = state.quickPrompts.length + 1;
+        document.getElementById('quickPromptEnabledCheck').checked = true;
+      }
+      quickPromptModal.classList.remove('hidden');
+      document.getElementById('quickPromptLabelInput').focus();
+    };
+    const closeQuickPromptModal = () => quickPromptModal.classList.add('hidden');
+
+    document.getElementById('openAddQuickPromptBtn').addEventListener('click', () => openQuickPromptModal(null));
+    document.getElementById('closeQuickPromptModalBtn').addEventListener('click', closeQuickPromptModal);
+    document.getElementById('cancelQuickPromptBtn').addEventListener('click', closeQuickPromptModal);
+    document.querySelectorAll('[data-pick-icon]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('quickPromptIconInput').value = btn.getAttribute('data-pick-icon');
+      });
+    });
+
+    document.getElementById('quickPromptForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('quickPromptEditId').value.trim();
+      const existing = editId ? state.quickPrompts.find(q => q.id === editId) : null;
+      const label = document.getElementById('quickPromptLabelInput').value.trim().slice(0, 120);
+      const prompt = document.getElementById('quickPromptTextInput').value.trim().slice(0, 1000);
+      const icon = document.getElementById('quickPromptIconInput').value.trim().slice(0, 16);
+      const order = Math.max(0, Math.min(9999, parseInt(document.getElementById('quickPromptOrderInput').value, 10) || 0));
+      const enabled = document.getElementById('quickPromptEnabledCheck').checked;
+      const today = new Date().toISOString().slice(0, 10);
+      const id = editId || `qp-${slugify(label).slice(0, 60)}-${Date.now().toString(36)}`.slice(0, 120);
+
+      try {
+        await setDoc(doc(db, 'quick_prompts', id), {
+          id,
+          icon,
+          label,
+          prompt,
+          order,
+          enabled,
+          createdAt: existing?.createdAt || today,
+          updatedAt: today
+        });
+        closeQuickPromptModal();
+        showNotice(existing ? `Rychlý dotaz „${label}“ byl aktualizován.` : `Rychlý dotaz „${label}“ byl vytvořen.`);
+        await loadAllCollections();
+      } catch (err) {
+        showNotice(`Chyba ukládání rychlého dotazu: ${err.message}`, 'error');
+      }
+    });
+
+    document.getElementById('firestoreQuickPromptsList').addEventListener('click', async (e) => {
+      const editId = e.target.getAttribute('data-edit-qp');
+      if (editId) {
+        const item = state.quickPrompts.find(q => q.id === editId);
+        if (item) openQuickPromptModal(item);
+        return;
+      }
+      const delId = e.target.getAttribute('data-del-qp');
+      if (delId && confirm('Opravdu smazat tento rychlý dotaz?')) {
+        try {
+          await deleteDoc(doc(db, 'quick_prompts', delId));
+          showNotice('Rychlý dotaz byl smazán.');
+          await loadAllCollections();
+        } catch (err) {
+          showNotice(`Chyba mazání rychlého dotazu: ${err.message}`, 'error');
+        }
+      }
+    });
+
+    document.getElementById('seedDefaultQuickPromptsBtn').addEventListener('click', async () => {
+      const today = new Date().toISOString().slice(0, 10);
+      const defaults = [
+        { id: 'qp-zatopeni', icon: '🔥', label: 'Jak správně zatopit kotel?', prompt: 'Jak správně zatopit a uvést kotel do provozu?', order: 1 },
+        { id: 'qp-regulator', icon: '🎛️', label: 'Jak nastavit regulátor?', prompt: 'Jak nastavit základní parametry na regulátoru tohoto kotle?', order: 2 },
+        { id: 'qp-chyba', icon: '⚠️', label: 'Diagnostika chybového hlášení', prompt: 'Jak postupovat při chybovém hlášení nebo alarmu na displeji?', order: 3 },
+        { id: 'qp-udrzba', icon: '🧹', label: 'Údržba a čištění kotle', prompt: 'Jak správně čistit a provádět pravidelnou údržbu kotle?', order: 4 }
+      ];
+      try {
+        for (const d of defaults) {
+          const existing = state.quickPrompts.find(q => q.id === d.id);
+          await setDoc(doc(db, 'quick_prompts', d.id), {
+            ...d,
+            enabled: true,
+            createdAt: existing?.createdAt || today,
+            updatedAt: today
+          });
+        }
+        showNotice('Výchozí 4 rychlé dotazy byly uloženy do Firestore — můžete je libovolně upravovat nebo mazat.');
+        await loadAllCollections();
+      } catch (err) {
+        showNotice(`Chyba načítání výchozích dotazů: ${err.message}`, 'error');
+      }
     });
 
     // Živý náhled a uložení patičky (Footer)

@@ -90,6 +90,18 @@ rules_version = '2';
 //   - copyright: string (required, 0..150 chars) - Copyright notice text
 //   - updatedAt: string (required, ISO 8601 date/datetime, 10..64 chars) - Last update date/time
 //
+// Collection: quick_prompts
+// Document ID: {promptId}
+// Fields:
+//   - id: string (required, immutable, 1..128 chars) - Quick prompt identifier
+//   - icon: string (required, 0..16 chars) - Optional emoji or short icon string
+//   - label: string (required, 1..120 chars) - Button display label
+//   - prompt: string (required, 1..1000 chars) - Prompt text sent to AI Lektor
+//   - order: int (required, 0..9999) - Display sort order
+//   - enabled: bool (required) - Whether quick prompt button is active
+//   - createdAt: string (required, immutable, ISO 8601 date/datetime, 10..64 chars) - Creation date/time
+//   - updatedAt: string (required, ISO 8601 date/datetime, 10..64 chars) - Last update date/time
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -292,6 +304,25 @@ service cloud.firestore {
         isValidDateString(data.updatedAt);
     }
 
+    function isValidQuickPrompt(data) {
+      return hasRequiredFields(data, [
+          'id', 'icon', 'label', 'prompt', 'order', 'enabled', 'createdAt', 'updatedAt'
+        ]) &&
+        hasOnlyAllowedFields(data, [
+          'id', 'icon', 'label', 'prompt', 'order', 'enabled', 'createdAt', 'updatedAt'
+        ]) &&
+        validStringLength(data.id, 1, 128) &&
+        validStringLength(data.icon, 0, 16) &&
+        validStringLength(data.label, 1, 120) &&
+        validStringLength(data.prompt, 1, 1000) &&
+        data.order is int &&
+        data.order >= 0 &&
+        data.order <= 9999 &&
+        data.enabled is bool &&
+        isValidDateString(data.createdAt) &&
+        isValidDateString(data.updatedAt);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -387,6 +418,19 @@ service cloud.firestore {
 
       // Only admins can create, update, or delete footer configuration
       allow create, update: if isAdmin() && isValidFooterSettings(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Quick-question buttons displayed on the public AI Lektor viewer page
+    match /quick_prompts/{promptId} {
+      // Public quick-question buttons readable by all visitors
+      allow read: if true;
+
+      // Only admins can create, update, or delete quick prompts
+      allow create: if isAdmin() && isValidQuickPrompt(request.resource.data);
+      allow update: if isAdmin() &&
+        isValidQuickPrompt(request.resource.data) &&
+        areImmutableFieldsUnchanged(['id', 'createdAt']);
       allow delete: if isAdmin();
     }
 
