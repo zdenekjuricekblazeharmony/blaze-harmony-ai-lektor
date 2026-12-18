@@ -738,14 +738,14 @@
         </div>
       </div>
 
-      <!-- ZÁLOŽKA: SERVIS — VLASTNÍ ZKUŠENOSTI Z PRAXE (PDF / .MD) -->
+      <!-- ZÁLOŽKA: SERVIS — VLASTNÍ ZKUŠENOSTI Z PRAXE (PDF / .MD / .XLSX) -->
       <div id="tabPanelService" class="hidden grid grid-cols-1 lg:grid-cols-[420px_1fr] gap-5">
         <div class="space-y-4 h-fit">
-          <!-- Nahrání PDF / .MD souboru ze servisní praxe -->
+          <!-- Nahrání PDF / .MD / .XLSX souboru ze servisní praxe -->
           <div id="serviceDropZone" class="bg-white rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/30 p-4 sm:p-5 shadow-sm space-y-3.5">
             <div>
               <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
-                <span>🛠️</span> Nahrát zkušenosti ze servisu (PDF / .md)
+                <span>🛠️</span> Nahrát zkušenosti ze servisu (PDF / .md / .xlsx)
               </h3>
               <p class="text-[11px] text-slate-600 mt-0.5">
                 Učte AI Gemini z reálné praxe servisu kotlů BLAZE HARMONY. AI bere tyto záznamy s vysokou prioritou při řešení problémů se zákazníky i topenáři.
@@ -770,8 +770,8 @@
 
             <div class="flex flex-wrap items-center gap-2.5 pt-1">
               <label class="cursor-pointer inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blaze-600 hover:bg-blaze-700 text-white text-xs font-semibold shadow-sm transition">
-                <span class="text-base leading-none">＋</span> Vybrat PDF nebo .MD soubor(y)
-                <input id="serviceFileInput" type="file" accept=".pdf,application/pdf,.md,.markdown,text/markdown,text/plain" multiple class="hidden" />
+                <span class="text-base leading-none">＋</span> Vybrat PDF, .MD nebo .XLSX soubor(y)
+                <input id="serviceFileInput" type="file" accept=".pdf,application/pdf,.md,.markdown,text/markdown,text/plain,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple class="hidden" />
               </label>
               <span class="text-[11px] text-slate-500">nebo přetáhněte soubory sem</span>
             </div>
@@ -1157,6 +1157,111 @@
         })();
       }
       return pdfjsLibPromise;
+    }
+
+    let xlsxLibPromise = null;
+    async function loadXlsxLib() {
+      if (!xlsxLibPromise) {
+        xlsxLibPromise = (async () => {
+          if (window.XLSX?.read && window.XLSX?.utils) return window.XLSX;
+          try {
+            const mod = await import('https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs');
+            if (mod?.read && mod?.utils) return mod;
+          } catch (err) {
+            console.warn('SheetJS ESM CDN selhal, zkouším záložní skript:', err);
+          }
+
+          const fallbackScripts = [
+            'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+            'https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js'
+          ];
+          let lastErr = null;
+          for (const src of fallbackScripts) {
+            try {
+              await new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = src;
+                s.async = true;
+                s.onload = () => resolve();
+                s.onerror = () => reject(new Error(`Nepodařilo se načíst ${src}`));
+                document.head.appendChild(s);
+              });
+              if (window.XLSX?.read && window.XLSX?.utils) return window.XLSX;
+            } catch (err) {
+              console.warn(`SheetJS zdroj selhal (${src}):`, err);
+              lastErr = err;
+            }
+          }
+          xlsxLibPromise = null;
+          throw lastErr || new Error('Nepodařilo se načíst knihovnu pro čtení Excel (.xlsx) ze žádného CDN.');
+        })();
+      }
+      return xlsxLibPromise;
+    }
+
+    function formatXlsxCell(val) {
+      if (val === null || val === undefined) return '';
+      if (val instanceof Date && !Number.isNaN(val.getTime())) {
+        return val.toISOString().slice(0, 10);
+      }
+      return String(val).replace(/\r?\n+/g, ' ').replace(/\|/g, '/').replace(/\s+/g, ' ').trim();
+    }
+
+    function extractXlsxToMarkdown(arrayBuffer, xlsxLib, onSheetProgress) {
+      const workbook = xlsxLib.read(arrayBuffer, { type: 'array', cellDates: true });
+      const sheetNames = workbook.SheetNames || [];
+      const sections = [];
+
+      for (let sIdx = 0; sIdx < sheetNames.length; sIdx++) {
+        const sheetName = sheetNames[sIdx];
+        if (typeof onSheetProgress === 'function') {
+          onSheetProgress(sIdx + 1, sheetNames.length, sheetName);
+        }
+        const sheet = workbook.Sheets[sheetName];
+        if (!sheet) continue;
+
+        const rawRows = xlsxLib.utils.sheet_to_json(sheet, { header: 1, defval: '', blankrows: false });
+        const cleanedRows = rawRows
+          .map(row => (Array.isArray(row) ? row.map(formatXlsxCell) : []))
+          .filter(row => row.some(cell => cell.length > 0));
+
+        if (cleanedRows.length === 0) continue;
+
+        let maxCols = 0;
+        for (const row of cleanedRows) {
+          for (let c = row.length - 1; c >= 0; c--) {
+            if (row[c]) {
+              if (c + 1 > maxCols) maxCols = c + 1;
+              break;
+            }
+          }
+        }
+        if (maxCols === 0) continue;
+
+        const normalized = cleanedRows.map(row => {
+          const out = new Array(maxCols).fill('');
+          for (let c = 0; c < maxCols; c++) out[c] = row[c] || '';
+          return out;
+        });
+
+        const lines = [`## List: ${sheetName}`];
+        if (maxCols === 1) {
+          normalized.forEach(r => { if (r[0]) lines.push(`- ${r[0]}`); });
+        } else {
+          const header = normalized[0].map((h, i) => h || `Sloupec ${i + 1}`);
+          lines.push(`| ${header.join(' | ')} |`);
+          lines.push(`| ${header.map(() => '---').join(' | ')} |`);
+          for (let rIdx = 1; rIdx < normalized.length; rIdx++) {
+            lines.push(`| ${normalized[rIdx].join(' | ')} |`);
+          }
+        }
+        sections.push(lines.join('\n'));
+      }
+
+      return {
+        fullText: sections.join('\n\n').trim(),
+        sheetCount: sheetNames.length
+      };
     }
 
     const state = {
@@ -1753,18 +1858,21 @@
       if (!list) return;
 
       if (serviceDocs.length === 0) {
-        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-10">Zatím zde nejsou žádné nahrané servisní zkušenosti. Nahrajte první <code>.pdf</code> nebo <code>.md</code> soubor nebo zapište poznámku vlevo.</p>';
+        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-10">Zatím zde nejsou žádné nahrané servisní zkušenosti. Nahrajte první <code>.pdf</code>, <code>.md</code> nebo <code>.xlsx</code> soubor, případně zapište poznámku vlevo.</p>';
         return;
       }
 
       list.innerHTML = serviceDocs.map(d => {
         const isMd = /\.(md|markdown)$/i.test(d.fileName || '') || String(d.id || '').includes('-md-');
+        const isXlsx = /\.xlsx$/i.test(d.fileName || '') || String(d.id || '').includes('-xlsx-');
         const isNote = !d.fileName;
         const typeBadge = isNote
           ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-semibold">Poznámka</span>'
-          : isMd
-            ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold">MD</span>'
-            : '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-semibold">PDF</span>';
+          : isXlsx
+            ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">XLSX</span>'
+            : isMd
+              ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold">MD</span>'
+              : '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-semibold">PDF</span>';
         const visClass = d.visibility === 'public'
           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
           : 'bg-amber-50 text-amber-700 border-amber-200';
@@ -2206,13 +2314,14 @@
       });
     });
 
-    // Nahrávání PDF / .MD a rychlých poznámek v sekci 🛠️ Servis (praxe)
+    // Nahrávání PDF / .MD / .XLSX a rychlých poznámek v sekci 🛠️ Servis (praxe)
     async function handleServiceFilesUpload(fileList) {
       const isPdfFile = (f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
       const isMdFile = (f) => /\.(md|markdown)$/i.test(f.name) || f.type === 'text/markdown';
-      const files = Array.from(fileList || []).filter(f => isPdfFile(f) || isMdFile(f));
+      const isXlsxFile = (f) => /\.xlsx$/i.test(f.name) || f.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      const files = Array.from(fileList || []).filter(f => isPdfFile(f) || isMdFile(f) || isXlsxFile(f));
       if (files.length === 0) {
-        showNotice('Vyberte prosím alespoň jeden soubor ve formátu PDF (.pdf) nebo Markdown (.md).', 'error');
+        showNotice('Vyberte prosím alespoň jeden soubor ve formátu PDF (.pdf), Markdown (.md) nebo Excel (.xlsx).', 'error');
         return;
       }
 
@@ -2228,12 +2337,20 @@
 
       try {
         const needsPdfJs = files.some(isPdfFile);
+        const needsXlsx = files.some(isXlsxFile);
         let pdfjsLib = null;
+        let xlsxLib = null;
         if (needsPdfJs) {
           progressText.textContent = 'Načítám PDF.js modul...';
           progressPct.textContent = '5%';
           progressBar.style.width = '5%';
           pdfjsLib = await loadPdfJs();
+        }
+        if (needsXlsx) {
+          progressText.textContent = 'Načítám Excel (.xlsx) parser...';
+          progressPct.textContent = '8%';
+          progressBar.style.width = '8%';
+          xlsxLib = await loadXlsxLib();
         }
 
         const today = new Date().toISOString().slice(0, 10);
@@ -2242,6 +2359,7 @@
         for (let fileIdx = 0; fileIdx < files.length; fileIdx++) {
           const file = files[fileIdx];
           const isMd = isMdFile(file);
+          const isXlsx = isXlsxFile(file);
           let fullText = '';
           let totalPages = 0;
 
@@ -2250,6 +2368,16 @@
             progressPct.textContent = '50%';
             progressBar.style.width = '50%';
             fullText = (await file.text()).trim();
+          } else if (isXlsx) {
+            const arrayBuffer = await file.arrayBuffer();
+            const parsedXlsx = extractXlsxToMarkdown(arrayBuffer, xlsxLib, (sNum, sTotal, sName) => {
+              const pct = Math.round(((fileIdx + sNum / Math.max(sTotal, 1)) / files.length) * 85) + 10;
+              progressText.textContent = `${file.name}: převádím list ${sNum}/${sTotal} (${sName})...`;
+              progressPct.textContent = `${pct}%`;
+              progressBar.style.width = `${pct}%`;
+            });
+            fullText = parsedXlsx.fullText;
+            totalPages = parsedXlsx.sheetCount;
           } else {
             const arrayBuffer = await file.arrayBuffer();
             const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
@@ -2281,8 +2409,8 @@
             if (resolution === 'skip') continue;
           }
 
-          const baseName = file.name.replace(/\.(pdf|md|markdown)$/i, '').replace(/[_-]+/g, ' ').trim();
-          const kindTag = isMd ? 'md' : 'pdf';
+          const baseName = file.name.replace(/\.(pdf|md|markdown|xlsx)$/i, '').replace(/[_-]+/g, ' ').trim();
+          const kindTag = isXlsx ? 'xlsx' : (isMd ? 'md' : 'pdf');
           const uniqueSuffix = resolution === 'new' && duplicateInfo ? `-${Date.now().toString(36)}` : '';
           const baseDocId = (resolution === 'overwrite' && duplicateInfo)
             ? duplicateInfo.doc.id.replace(/-cast-\d+$/, '')
