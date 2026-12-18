@@ -43,9 +43,9 @@ rules_version = '2';
 // Collection: boilers
 // Document ID: {boilerId}
 // Fields:
-//   - id: string (required, immutable, 1..128 chars) - Boiler, regulator, or accessory identifier
-//   - name: string (required, 1..150 chars) - Boiler, regulator, or accessory name
-//   - kind: string (required, enum: 'boiler' | 'regulator' | 'accessory') - Catalog item kind
+//   - id: string (required, immutable, 1..128 chars) - Boiler, burner, regulator, or accessory identifier
+//   - name: string (required, 1..150 chars) - Boiler, burner, regulator, or accessory name
+//   - kind: string (required, enum: 'boiler' | 'burner' | 'regulator' | 'accessory') - Catalog item kind
 //   - series: string (required, 1..80 chars) - Product series
 //   - description: string (required, 0..500 chars) - Short description
 //   - createdAt: string (required, immutable, ISO 8601 date/datetime, 10..64 chars) - Creation date/time
@@ -269,7 +269,7 @@ service cloud.firestore {
         validStringLength(data.id, 1, 128) &&
         validStringLength(data.name, 1, 150) &&
         data.kind is string &&
-        data.kind in ['boiler', 'regulator', 'accessory'] &&
+        data.kind in ['boiler', 'burner', 'regulator', 'accessory'] &&
         validStringLength(data.series, 1, 80) &&
         validStringLength(data.description, 0, 500) &&
         isValidDateString(data.createdAt) &&

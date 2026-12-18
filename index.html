@@ -1112,7 +1112,8 @@
       const infoEl = document.getElementById('selectedBoilerInfo');
       if (!selectEl || !infoEl) return;
 
-      const boilersOnly = state.boilers.filter(b => b.kind !== 'accessory' && b.kind !== 'regulator');
+      const boilersOnly = state.boilers.filter(b => b.kind !== 'burner' && b.kind !== 'accessory' && b.kind !== 'regulator');
+      const burnersOnly = state.boilers.filter(b => b.kind === 'burner');
       const regulatorsOnly = state.boilers.filter(b => b.kind === 'regulator');
       const accessoriesOnly = state.boilers.filter(b => b.kind === 'accessory');
 
@@ -1124,6 +1125,16 @@
           const regName = linkedReg ? linkedReg.name : (b.regulatorType || '');
           const regSuffix = regName ? ` [${regName}]` : '';
           return `<option value="${escapeHtml(b.id)}">${escapeHtml(b.name)}${escapeHtml(regSuffix)}</option>`;
+        }).join('');
+        html += '</optgroup>';
+      }
+      if (burnersOnly.length > 0) {
+        html += '<optgroup label="♨️ Hořáky">';
+        html += burnersOnly.map(b => {
+          const linkedReg = b.regulatorId ? state.boilers.find(r => r.id === b.regulatorId) : null;
+          const regName = linkedReg ? linkedReg.name : (b.regulatorType || '');
+          const regSuffix = regName ? ` [${regName}]` : '';
+          return `<option value="${escapeHtml(b.id)}">♨️ ${escapeHtml(b.name)}${escapeHtml(regSuffix)}</option>`;
         }).join('');
         html += '</optgroup>';
       }
@@ -1188,7 +1199,7 @@
       );
 
       if (selected) {
-        const kindLabel = selected.kind === 'accessory' ? 'Příslušenství' : 'Kotel';
+        const kindLabel = selected.kind === 'burner' ? 'Hořák' : (selected.kind === 'regulator' ? 'Regulátor' : (selected.kind === 'accessory' ? 'Příslušenství' : 'Kotel'));
         sections.push(
           '\n=== AKTIVNÍ VYBRANÝ KOTEL / PŘÍSLUŠENSTVÍ UŽIVATELE (NEJVYŠŠÍ PRIORITA) ===',
           `- Vybraný typ: [${kindLabel}] ${selected.name} (Řada: ${selected.series || '-'})`,
@@ -1204,7 +1215,7 @@
         if (state.boilers.length > 0) {
           sections.push('\n=== PŘEHLED TYPŮ KOTLŮ, PŘÍSLUŠENSTVÍ A PŘIŘAZENÝCH REGULÁTORŮ ===');
           state.boilers.forEach((b) => {
-            const kindLabel = b.kind === 'accessory' ? 'Příslušenství' : 'Kotel';
+            const kindLabel = b.kind === 'burner' ? 'Hořák' : (b.kind === 'regulator' ? 'Regulátor' : (b.kind === 'accessory' ? 'Příslušenství' : 'Kotel'));
             const regLabel = b.regulatorType ? ` | Regulátor: ${b.regulatorType}` : ' | Regulátor: neuveden';
             const descLabel = b.description ? ` | Popis: ${b.description}` : '';
             sections.push(`- [${kindLabel}] ${b.name} | Řada: ${b.series || '-'}${regLabel}${descLabel}`);

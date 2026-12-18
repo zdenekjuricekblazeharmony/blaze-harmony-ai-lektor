@@ -898,10 +898,14 @@
         <input id="boilerEditId" type="hidden" value="" />
         <div>
           <label class="block text-xs font-medium text-slate-700 mb-1">Druh položky</label>
-          <div class="grid grid-cols-3 gap-1.5">
+          <div class="grid grid-cols-2 gap-1.5">
             <label class="flex items-center justify-center gap-1.5 p-2 rounded-xl border border-slate-300 cursor-pointer has-[:checked]:border-blaze-500 has-[:checked]:bg-blaze-50">
               <input type="radio" name="boilerKind" value="boiler" checked class="text-blaze-600" />
               <span class="text-xs font-medium">🔥 Kotel</span>
+            </label>
+            <label class="flex items-center justify-center gap-1.5 p-2 rounded-xl border border-slate-300 cursor-pointer has-[:checked]:border-amber-500 has-[:checked]:bg-amber-50">
+              <input type="radio" name="boilerKind" value="burner" class="text-amber-600" />
+              <span class="text-xs font-medium">♨️ Hořák</span>
             </label>
             <label class="flex items-center justify-center gap-1.5 p-2 rounded-xl border border-slate-300 cursor-pointer has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50">
               <input type="radio" name="boilerKind" value="regulator" class="text-indigo-600" />
@@ -1566,10 +1570,14 @@
         const renderCard = (b) => {
           const pdfCount = state.docs.filter(d => d.boilerId === b.id).length;
           const isSelected = b.id === state.selectedBoilerId;
-          const icon = b.kind === 'regulator' ? '🎛️' : (b.kind === 'accessory' ? '🔧' : '🔥');
-          const kindText = b.kind === 'regulator' ? 'Regulátor' : (b.kind === 'accessory' ? 'Příslušenství' : 'Kotel');
+          const icon = b.kind === 'regulator' ? '🎛️' : (b.kind === 'burner' ? '♨️' : (b.kind === 'accessory' ? '🔧' : '🔥'));
+          const kindText = b.kind === 'regulator' ? 'Regulátor' : (b.kind === 'burner' ? 'Hořák' : (b.kind === 'accessory' ? 'Příslušenství' : 'Kotel'));
           const activeClass = isSelected
-            ? (b.kind === 'regulator' ? 'border-indigo-500 bg-indigo-50 ring-1 ring-indigo-400' : 'border-blaze-500 bg-blaze-50 ring-1 ring-blaze-400')
+            ? (b.kind === 'regulator'
+              ? 'border-indigo-500 bg-indigo-50 ring-1 ring-indigo-400'
+              : b.kind === 'burner'
+                ? 'border-amber-500 bg-amber-50 ring-1 ring-amber-400'
+                : 'border-blaze-500 bg-blaze-50 ring-1 ring-blaze-400')
             : 'border-slate-200 bg-white hover:bg-slate-50';
 
           const linkedReg = b.regulatorId ? state.boilers.find(r => r.id === b.regulatorId) : null;
@@ -1608,7 +1616,8 @@
           `;
         };
 
-        const boilersGroup = state.boilers.filter(b => b.kind !== 'regulator' && b.kind !== 'accessory');
+        const boilersGroup = state.boilers.filter(b => b.kind !== 'burner' && b.kind !== 'regulator' && b.kind !== 'accessory');
+        const burnersGroup = state.boilers.filter(b => b.kind === 'burner');
         const regulatorsGroup = state.boilers.filter(b => b.kind === 'regulator');
         const accessoriesGroup = state.boilers.filter(b => b.kind === 'accessory');
 
@@ -1621,6 +1630,16 @@
             ${boilersGroup.length > 0 ? boilersGroup.map(renderCard).join('') : '<p class="text-[11px] text-slate-400 px-1">Žádné kotle.</p>'}
           </div>
         `);
+        if (burnersGroup.length > 0) {
+          blocks.push(`
+            <div class="space-y-1.5 pt-2 border-t border-slate-200">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-amber-700 px-1 flex items-center justify-between">
+                <span>♨️ Hořáky (${burnersGroup.length})</span>
+              </div>
+              ${burnersGroup.map(renderCard).join('')}
+            </div>
+          `);
+        }
         blocks.push(`
           <div class="space-y-1.5 pt-2 border-t border-slate-200">
             <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-700 px-1 flex items-center justify-between">
@@ -1659,6 +1678,9 @@
       if (selected.kind === 'regulator') {
         kindBadge.textContent = '🎛️ Regulátor';
         kindBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200';
+      } else if (selected.kind === 'burner') {
+        kindBadge.textContent = '♨️ Hořák';
+        kindBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200';
       } else if (selected.kind === 'accessory') {
         kindBadge.textContent = '🔧 Příslušenství kotle';
         kindBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200';
@@ -1921,7 +1943,7 @@
         const prevVal = sel.value;
         let html = '<option value="">Všechny kotle BLAZE HARMONY (obecné zkušenosti z praxe)</option>';
         state.boilers.forEach(b => {
-          const icon = b.kind === 'regulator' ? '🎛️' : (b.kind === 'accessory' ? '🔧' : '🔥');
+          const icon = b.kind === 'regulator' ? '🎛️' : (b.kind === 'burner' ? '♨️' : (b.kind === 'accessory' ? '🔧' : '🔥'));
           html += `<option value="${escapeHtml(b.id)}">${icon} ${escapeHtml(b.name)}</option>`;
         });
         sel.innerHTML = html;
@@ -1999,7 +2021,7 @@
         const prevVal = sel.value;
         let html = '<option value="">Všechny kotle BLAZE HARMONY (obecný katalog dílů)</option>';
         state.boilers.forEach(b => {
-          const icon = b.kind === 'regulator' ? '🎛️' : (b.kind === 'accessory' ? '🔧' : '🔥');
+          const icon = b.kind === 'regulator' ? '🎛️' : (b.kind === 'burner' ? '♨️' : (b.kind === 'accessory' ? '🔧' : '🔥'));
           html += `<option value="${escapeHtml(b.id)}">${icon} ${escapeHtml(b.name)}</option>`;
         });
         sel.innerHTML = html;
@@ -2345,9 +2367,11 @@
             : `${idPrefix}-${slugify(selectedBoiler.id)}-${slugify(baseName)}${uniqueSuffix}`.slice(0, 110);
           const category = (selectedBoiler.kind === 'regulator'
             ? `Regulátor: ${selectedBoiler.name}`
-            : selectedBoiler.kind === 'accessory'
-              ? `Příslušenství: ${selectedBoiler.name}`
-              : `Kotel: ${selectedBoiler.name}`).slice(0, 100);
+            : selectedBoiler.kind === 'burner'
+              ? `Hořák: ${selectedBoiler.name}`
+              : selectedBoiler.kind === 'accessory'
+                ? `Příslušenství: ${selectedBoiler.name}`
+                : `Kotel: ${selectedBoiler.name}`).slice(0, 100);
 
           // Automatické rozdělení velmi dlouhých PDF nad 190 000 znaků
           const chunks = [];
@@ -3352,7 +3376,7 @@
         document.getElementById('boilerSeriesInput').value = boilerToEdit.series || '';
         document.getElementById('boilerRegulatorInput').value = boilerToEdit.regulatorType || '';
         document.getElementById('boilerDescInput').value = boilerToEdit.description || '';
-        const kVal = ['boiler', 'regulator', 'accessory'].includes(boilerToEdit.kind) ? boilerToEdit.kind : 'boiler';
+        const kVal = ['boiler', 'burner', 'regulator', 'accessory'].includes(boilerToEdit.kind) ? boilerToEdit.kind : 'boiler';
         const radio = document.querySelector(`input[name="boilerKind"][value="${kVal}"]`);
         if (radio) radio.checked = true;
         populateRegulatorSelectOptions(boilerToEdit.regulatorId || '');
@@ -3391,14 +3415,14 @@
       const name = document.getElementById('boilerNameInput').value.trim();
       const series = document.getElementById('boilerSeriesInput').value.trim();
       const kindVal = document.querySelector('input[name="boilerKind"]:checked')?.value || 'boiler';
-      const kind = ['boiler', 'regulator', 'accessory'].includes(kindVal) ? kindVal : 'boiler';
+      const kind = ['boiler', 'burner', 'regulator', 'accessory'].includes(kindVal) ? kindVal : 'boiler';
       const selectedRegId = kind === 'regulator' ? '' : (document.getElementById('boilerRegulatorSelect').value || '');
       const selectedRegObj = selectedRegId ? state.boilers.find(b => b.id === selectedRegId) : null;
       const regulatorType = kind === 'regulator'
         ? ''
         : (selectedRegObj ? selectedRegObj.name : document.getElementById('boilerRegulatorInput').value.trim());
       const description = document.getElementById('boilerDescInput').value.trim();
-      const prefix = kind === 'regulator' ? 'reg' : (kind === 'accessory' ? 'acc' : 'boiler');
+      const prefix = kind === 'regulator' ? 'reg' : (kind === 'burner' ? 'burner' : (kind === 'accessory' ? 'acc' : 'boiler'));
       const id = editId || `${prefix}-${slugify(name)}`.slice(0, 120);
       const today = new Date().toISOString().slice(0, 10);
 
@@ -3407,7 +3431,7 @@
           id,
           name: name.slice(0, 150),
           kind,
-          series: (series || (kind === 'regulator' ? 'Regulátory' : 'Obecné')).slice(0, 80),
+          series: (series || (kind === 'regulator' ? 'Regulátory' : (kind === 'burner' ? 'Hořáky' : 'Obecné'))).slice(0, 80),
           regulatorId: selectedRegId.slice(0, 128),
           regulatorType: regulatorType.slice(0, 150),
           description: description.slice(0, 500),
@@ -3425,9 +3449,11 @@
               title: d.title,
               category: (kind === 'regulator'
                 ? `Regulátor: ${name}`
-                : kind === 'accessory'
-                  ? `Příslušenství: ${name}`
-                  : `Kotel: ${name}`).slice(0, 100),
+                : kind === 'burner'
+                  ? `Hořák: ${name}`
+                  : kind === 'accessory'
+                    ? `Příslušenství: ${name}`
+                    : `Kotel: ${name}`).slice(0, 100),
               content: d.content,
               enabled: d.enabled !== false,
               visibility: d.visibility || 'public',
