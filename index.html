@@ -249,6 +249,13 @@
         <!-- Vstupní formulář chatu -->
         <div class="bg-white border-t border-slate-200 px-3 sm:px-5 py-3 shrink-0 shadow-[0_-4px_12px_rgba(15,23,42,0.04)]">
           <form id="chatForm" class="max-w-4xl mx-auto space-y-1.5">
+            <div id="voiceStatusBar" class="hidden items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
+              <span class="flex items-center gap-2 font-medium">
+                <span id="voiceStatusDot" class="w-2 h-2 rounded-full bg-red-600 animate-ping shrink-0"></span>
+                <span id="voiceStatusText">Naslouchám… mluvte do mikrofonu.</span>
+              </span>
+              <button type="button" id="voiceStopLink" class="text-[11px] font-bold underline hover:text-red-900 shrink-0">Zastavit</button>
+            </div>
             <div class="flex gap-2 items-end bg-slate-50 border border-slate-300 rounded-2xl p-1.5 focus-within:bg-white focus-within:border-blaze-500 focus-within:ring-2 focus-within:ring-blaze-500/25 transition shadow-xs">
               <textarea
                 id="chatInput"
@@ -256,6 +263,20 @@
                 placeholder="Zeptejte se na kotle BLAZE HARMONY, regulátory, obsluhu nebo servis..."
                 class="flex-1 resize-none bg-transparent px-2.5 py-1.5 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
               ></textarea>
+              <button
+                id="voiceDictateBtn"
+                type="button"
+                title="Hlasové diktování dotazu (mikrofon)"
+                aria-label="Hlasové diktování dotazu"
+                aria-pressed="false"
+                class="h-[44px] w-[44px] rounded-xl bg-white border border-slate-300 text-slate-600 hover:text-blaze-600 hover:border-blaze-400 hover:bg-blaze-50 flex items-center justify-center shrink-0 transition shadow-xs"
+              >
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                  <line x1="12" x2="12" y1="19" y2="22" />
+                </svg>
+              </button>
               <button
                 id="sendBtn"
                 type="submit"
@@ -266,7 +287,7 @@
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 px-1">
               <span>
-                Odpovědi vycházejí z oficiálních PDF návodů a regulátorů v databázi Firestore.
+                Odpovědi vycházejí z oficiálních návodů, regulátorů a servisní praxe ve Firestore. Problém můžete napsat nebo nadiktovat mikrofonem.
               </span>
               <span class="hidden sm:inline">Enter = odeslat • Shift+Enter = nový řádek</span>
             </div>
@@ -2031,7 +2052,10 @@
       });
 
       // Chat formulář a Enter pro odeslání
-      document.getElementById('chatForm').addEventListener('submit', handleSendMessage);
+      document.getElementById('chatForm').addEventListener('submit', (e) => {
+        if (typeof stopVoiceDictation === 'function') stopVoiceDictation();
+        handleSendMessage(e);
+      });
       document.getElementById('chatInput').addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
@@ -2469,7 +2493,160 @@
     });
 
     // =========================================================================
-    // 11. JAZYKOVÉ VERZE (GOOGLE PŘEKLADAČ: CS / PL / EN / DE + PLACEHOLDERY)
+    // 11. HLASOVÉ DIKTOVÁNÍ DO CHATU (WEB SPEECH API)
+    // =========================================================================
+    const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    const SPEECH_LANG_MAP = {
+      cs: 'cs-CZ',
+      pl: 'pl-PL',
+      en: 'en-US',
+      de: 'de-DE'
+    };
+
+    let voiceRecognition = null;
+    let isVoiceListening = false;
+    let voiceBaseText = '';
+    let voiceFinalText = '';
+    let voiceNoticeTimer = null;
+
+    function setVoiceUiState(mode, message = '') {
+      const btn = document.getElementById('voiceDictateBtn');
+      const bar = document.getElementById('voiceStatusBar');
+      const dot = document.getElementById('voiceStatusDot');
+      const textEl = document.getElementById('voiceStatusText');
+      const stopLink = document.getElementById('voiceStopLink');
+      if (!btn || !bar || !textEl) return;
+
+      if (voiceNoticeTimer) {
+        clearTimeout(voiceNoticeTimer);
+        voiceNoticeTimer = null;
+      }
+
+      if (mode === 'listening') {
+        btn.setAttribute('aria-pressed', 'true');
+        btn.title = 'Zastavit hlasové diktování';
+        btn.className = 'h-[44px] w-[44px] rounded-xl bg-red-600 border border-red-600 text-white hover:bg-red-700 flex items-center justify-center shrink-0 transition shadow-sm shadow-red-600/30 animate-pulse';
+        bar.className = 'flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-red-600 animate-ping shrink-0';
+        if (stopLink) stopLink.classList.remove('hidden');
+        textEl.textContent = message || 'Naslouchám… nadiktujte problém a poté klikněte na mikrofon nebo Odeslat.';
+      } else if (mode === 'error') {
+        btn.setAttribute('aria-pressed', 'false');
+        btn.title = 'Hlasové diktování dotazu (mikrofon)';
+        btn.className = 'h-[44px] w-[44px] rounded-xl bg-white border border-slate-300 text-slate-600 hover:text-blaze-600 hover:border-blaze-400 hover:bg-blaze-50 flex items-center justify-center shrink-0 transition shadow-xs';
+        bar.className = 'flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-500 shrink-0';
+        if (stopLink) stopLink.classList.add('hidden');
+        textEl.textContent = message || 'Hlasové diktování se nepodařilo spustit.';
+        voiceNoticeTimer = setTimeout(() => {
+          if (!isVoiceListening) bar.className = 'hidden';
+        }, 5500);
+      } else {
+        btn.setAttribute('aria-pressed', 'false');
+        btn.title = 'Hlasové diktování dotazu (mikrofon)';
+        btn.className = 'h-[44px] w-[44px] rounded-xl bg-white border border-slate-300 text-slate-600 hover:text-blaze-600 hover:border-blaze-400 hover:bg-blaze-50 flex items-center justify-center shrink-0 transition shadow-xs';
+        bar.className = 'hidden';
+      }
+    }
+
+    function stopVoiceDictation() {
+      isVoiceListening = false;
+      if (voiceRecognition) {
+        try { voiceRecognition.stop(); } catch {}
+        voiceRecognition = null;
+      }
+      setVoiceUiState('idle');
+    }
+
+    function startVoiceDictation() {
+      if (!SpeechRecognitionCtor) {
+        setVoiceUiState('error', 'Váš prohlížeč nepodporuje hlasové diktování. Použijte prosím Chrome, Edge nebo Safari.');
+        return;
+      }
+
+      const inputEl = document.getElementById('chatInput');
+      if (!inputEl) return;
+
+      const langCode = SPEECH_LANG_MAP[getActiveLanguage()] || 'cs-CZ';
+      voiceBaseText = inputEl.value.trim();
+      voiceFinalText = '';
+
+      const rec = new SpeechRecognitionCtor();
+      rec.lang = langCode;
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+
+      rec.onstart = () => {
+        isVoiceListening = true;
+        setVoiceUiState('listening', `Naslouchám (${langCode})… mluvte do mikrofonu.`);
+      };
+
+      rec.onresult = (event) => {
+        let interim = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const transcript = event.results[i]?.[0]?.transcript || '';
+          if (event.results[i].isFinal) {
+            voiceFinalText += (voiceFinalText ? ' ' : '') + transcript.trim();
+          } else {
+            interim += transcript;
+          }
+        }
+        const combined = [voiceBaseText, voiceFinalText, interim.trim()].filter(Boolean).join(' ');
+        inputEl.value = combined;
+        inputEl.scrollTop = inputEl.scrollHeight;
+      };
+
+      rec.onerror = (event) => {
+        isVoiceListening = false;
+        voiceRecognition = null;
+        const errCode = event?.error || '';
+        if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
+          setVoiceUiState('error', 'Přístup k mikrofonu byl zamítnut. Povolte mikrofon v adresním řádku prohlížeče.');
+        } else if (errCode === 'no-speech') {
+          setVoiceUiState('error', 'Nebyla zachycena žádná řeč. Zkuste kliknout na mikrofon znovu a mluvit blíže k mikrofonu.');
+        } else if (errCode === 'audio-capture') {
+          setVoiceUiState('error', 'Nebyl nalezen žádný připojený mikrofon.');
+        } else if (errCode === 'aborted') {
+          setVoiceUiState('idle');
+        } else {
+          setVoiceUiState('error', `Chyba hlasového diktování (${errCode || 'neznámá'}).`);
+        }
+      };
+
+      rec.onend = () => {
+        if (isVoiceListening) {
+          isVoiceListening = false;
+          voiceRecognition = null;
+          setVoiceUiState('idle');
+        }
+        inputEl.focus();
+      };
+
+      voiceRecognition = rec;
+      try {
+        rec.start();
+      } catch (err) {
+        voiceRecognition = null;
+        isVoiceListening = false;
+        setVoiceUiState('error', `Nepodařilo se spustit mikrofon: ${err.message}`);
+      }
+    }
+
+    document.getElementById('voiceDictateBtn')?.addEventListener('click', () => {
+      if (isVoiceListening) {
+        stopVoiceDictation();
+      } else {
+        startVoiceDictation();
+      }
+    });
+
+    document.getElementById('voiceStopLink')?.addEventListener('click', () => {
+      stopVoiceDictation();
+    });
+
+    // =========================================================================
+    // 12. JAZYKOVÉ VERZE (GOOGLE PŘEKLADAČ: CS / PL / EN / DE + PLACEHOLDERY)
     // =========================================================================
     const SUPPORTED_LANGS = ['cs', 'pl', 'en', 'de'];
 
