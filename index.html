@@ -1193,44 +1193,101 @@
         });
       }
 
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.model)}:generateContent?key=${encodeURIComponent(state.apiKey)}`;
-
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: systemPrompt }]
-          },
-          contents: apiContents,
-          generationConfig: {
-            temperature: 0.2
-          }
-        })
+      const requestBody = JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: systemPrompt }]
+        },
+        contents: apiContents,
+        generationConfig: {
+          temperature: 0.2
+        }
       });
 
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        const apiErr = payload?.error?.message || `HTTP ${response.status}`;
-        if (state.model !== DEFAULT_MODEL && /no longer available|not found/i.test(apiErr)) {
-          state.model = DEFAULT_MODEL;
-          saveState();
-          renderAll();
-          return callGeminiApi(conversationMessages);
+      const isTransientOverload = (status, msg) =>
+        status === 503 ||
+        status === 429 ||
+        /high demand|overloaded|unavailable|try again later|rate limit|resource_exhausted|quota exceeded/i.test(msg || '');
+
+      const isModelUnavailable = (status, msg) =>
+        status === 404 ||
+        /no longer available|not found|is not supported for generatecontent/i.test(msg || '');
+
+      const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+      // Sestavit seznam kandidátních modelů: nejprve aktuálně zvolený, poté až 3 záložní z dostupných modelů
+      const fallbackPool = Array.from(new Set([
+        state.model,
+        ...ALLOWED_MODELS,
+        DEFAULT_MODEL
+      ])).filter(Boolean).slice(0, 4);
+
+      let lastErrMsg = '';
+      let lastModelTried = state.model;
+      let sawTransientOverload = false;
+
+      for (let idx = 0; idx < fallbackPool.length; idx++) {
+        const modelName = fallbackPool[idx];
+        lastModelTried = modelName;
+        // U primárního modelu při přetížení zkusíme 1 rychlé opakování po 1,5 s, u záložních 1 pokus
+        const maxAttempts = idx === 0 ? 2 : 1;
+
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(state.apiKey)}`;
+
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: requestBody
+          });
+
+          const payload = await response.json().catch(() => ({}));
+          if (response.ok) {
+            const candidateText = payload?.candidates?.[0]?.content?.parts
+              ?.map(p => p.text || '')
+              .join('')
+              .trim();
+
+            if (!candidateText) {
+              throw new Error('Model vrátil prázdnou odpověď (zkontrolujte obsah dotazu nebo kvótu API).');
+            }
+
+            // Pokud primární model nebyl dostupný a záložní uspěl, uložme funkční model jako výchozí
+            if (idx > 0 && isModelUnavailable(404, lastErrMsg)) {
+              state.model = modelName;
+              saveState();
+              renderAll();
+            }
+            return candidateText;
+          }
+
+          const apiErr = payload?.error?.message || `HTTP ${response.status}`;
+          lastErrMsg = apiErr;
+
+          if (isTransientOverload(response.status, apiErr)) {
+            sawTransientOverload = true;
+            if (attempt < maxAttempts) {
+              await sleep(1500);
+              continue;
+            }
+            // Zkusit další záložní model
+            break;
+          }
+
+          if (isModelUnavailable(response.status, apiErr)) {
+            // Model není dostupný — zkusit další v pořadí
+            break;
+          }
+
+          // Jiná chyba (např. neplatný API klíč 400/401/403) — neopakovat
+          throw new Error(`Chyba Gemini API (${modelName}): ${apiErr}`);
         }
-        throw new Error(`Chyba Gemini API (${state.model}): ${apiErr}`);
       }
 
-      const candidateText = payload?.candidates?.[0]?.content?.parts
-        ?.map(p => p.text || '')
-        .join('')
-        .trim();
-
-      if (!candidateText) {
-        throw new Error('Model vrátil prázdnou odpověď (zkontrolujte obsah dotazu nebo kvótu API).');
+      if (sawTransientOverload) {
+        throw new Error(`Servery Google Gemini (${lastModelTried}) jsou momentálně dočasně přetížené vysokou poptávkou. Zkuste dotaz odeslat znovu za pár sekund nebo v menu „⚙️ API & Model“ přepněte na jiný model.`);
       }
 
-      return candidateText;
+      throw new Error(`Chyba Gemini API (${lastModelTried}): ${lastErrMsg || 'Nepodařilo se spojit s modelem.'}`);
     }
 
     // =========================================================================
