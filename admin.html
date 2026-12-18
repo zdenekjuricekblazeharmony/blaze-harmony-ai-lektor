@@ -229,6 +229,9 @@
         <button data-tab="boilers" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-blaze-600 text-white">
           🔥 Kotle, příslušenství &amp; PDF návody (<span id="countBoilers">0</span>)
         </button>
+        <button data-tab="service" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">
+          🛠️ Servis — praxe (<span id="countService">0</span>)
+        </button>
         <button data-tab="videos" class="admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">
           🎬 Video návody (<span id="countVideos">0</span>)
         </button>
@@ -732,6 +735,83 @@
             <span class="text-[11px] text-slate-400">Řazeno podle pořadí</span>
           </div>
           <div id="firestoreQuickPromptsList" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <!-- ZÁLOŽKA: SERVIS — VLASTNÍ ZKUŠENOSTI Z PRAXE (PDF / .MD) -->
+      <div id="tabPanelService" class="hidden grid grid-cols-1 lg:grid-cols-[420px_1fr] gap-5">
+        <div class="space-y-4 h-fit">
+          <!-- Nahrání PDF / .MD souboru ze servisní praxe -->
+          <div id="serviceDropZone" class="bg-white rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/30 p-4 sm:p-5 shadow-sm space-y-3.5">
+            <div>
+              <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
+                <span>🛠️</span> Nahrát zkušenosti ze servisu (PDF / .md)
+              </h3>
+              <p class="text-[11px] text-slate-600 mt-0.5">
+                Učte AI Gemini z reálné praxe servisu kotlů BLAZE HARMONY. AI bere tyto záznamy s vysokou prioritou při řešení problémů se zákazníky i topenáři.
+              </p>
+            </div>
+
+            <div class="space-y-2.5">
+              <div>
+                <label for="serviceBoilerSelect" class="block text-xs font-medium text-slate-700 mb-1">Pro jaký kotel / regulátor zkušenost platí?</label>
+                <select id="serviceBoilerSelect" class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blaze-500">
+                  <option value="">Všechny kotle BLAZE HARMONY (obecné zkušenosti z praxe)</option>
+                </select>
+              </div>
+              <div>
+                <label for="serviceVisibilitySelect" class="block text-xs font-medium text-slate-700 mb-1">Přístupnost pro AI:</label>
+                <select id="serviceVisibilitySelect" class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blaze-500">
+                  <option value="public">Zákazníci i topenáři (public)</option>
+                  <option value="technician">Pouze topenáři (technician)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5 pt-1">
+              <label class="cursor-pointer inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blaze-600 hover:bg-blaze-700 text-white text-xs font-semibold shadow-sm transition">
+                <span class="text-base leading-none">＋</span> Vybrat PDF nebo .MD soubor(y)
+                <input id="serviceFileInput" type="file" accept=".pdf,application/pdf,.md,.markdown,text/markdown,text/plain" multiple class="hidden" />
+              </label>
+              <span class="text-[11px] text-slate-500">nebo přetáhněte soubory sem</span>
+            </div>
+
+            <div id="serviceProgressBox" class="hidden rounded-lg bg-white border border-blaze-200 p-3 space-y-1.5">
+              <div class="flex justify-between text-xs font-medium text-slate-700">
+                <span id="serviceProgressText">Zpracovávám soubor...</span>
+                <span id="serviceProgressPct">0%</span>
+              </div>
+              <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                <div id="serviceProgressBar" class="h-full bg-blaze-500 transition-all duration-200" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Rychlý zápis servisní zkušenosti přímo jako text / Markdown -->
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <h4 class="text-xs font-semibold text-slate-900 uppercase tracking-wide">✍️ Rychlý zápis zkušenosti z praxe</h4>
+            <form id="serviceNoteForm" class="space-y-2.5">
+              <div>
+                <label for="serviceNoteTitleInput" class="block text-xs font-medium text-slate-700 mb-1">Název problému / případu</label>
+                <input id="serviceNoteTitleInput" type="text" required maxlength="180" placeholder="Např. Kolísání tahu a kouřivost při zatápění" class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500" />
+              </div>
+              <div>
+                <label for="serviceNoteContentInput" class="block text-xs font-medium text-slate-700 mb-1">Zkušenost ze servisu a ověřené řešení (podporuje Markdown)</label>
+                <textarea id="serviceNoteContentInput" rows="5" required placeholder="Popište příznaky, nejčastější příčinu z praxe a přesný servisní postup..." class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 font-mono focus:outline-none focus:ring-2 focus:ring-blaze-500"></textarea>
+              </div>
+              <button type="submit" class="w-full py-2 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+                💾 Uložit servisní zkušenost pro AI
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-slate-900">Uložené zkušenosti ze servisu ve Firestore</h3>
+            <span class="text-[11px] text-slate-500">Vysoká priorita pro AI Gemini</span>
+          </div>
+          <div id="firestoreServiceDocsList" class="space-y-2.5"></div>
         </div>
       </div>
     </section>
@@ -1647,8 +1727,83 @@
       }).join('');
     }
 
+    function isServiceExperienceDoc(d) {
+      return Boolean(d && (String(d.id || '').startsWith('srv-') || String(d.category || '').startsWith('Servisní praxe')));
+    }
+
+    function renderServiceSection() {
+      const serviceDocs = state.docs.filter(isServiceExperienceDoc);
+      const countEl = document.getElementById('countService');
+      if (countEl) countEl.textContent = serviceDocs.length;
+
+      // Naplnění výběru kotle/regulátoru v sekci Servis
+      const sel = document.getElementById('serviceBoilerSelect');
+      if (sel) {
+        const prevVal = sel.value;
+        let html = '<option value="">Všechny kotle BLAZE HARMONY (obecné zkušenosti z praxe)</option>';
+        state.boilers.forEach(b => {
+          const icon = b.kind === 'regulator' ? '🎛️' : (b.kind === 'accessory' ? '🔧' : '🔥');
+          html += `<option value="${escapeHtml(b.id)}">${icon} ${escapeHtml(b.name)}</option>`;
+        });
+        sel.innerHTML = html;
+        if (prevVal && state.boilers.some(b => b.id === prevVal)) sel.value = prevVal;
+      }
+
+      const list = document.getElementById('firestoreServiceDocsList');
+      if (!list) return;
+
+      if (serviceDocs.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-10">Zatím zde nejsou žádné nahrané servisní zkušenosti. Nahrajte první <code>.pdf</code> nebo <code>.md</code> soubor nebo zapište poznámku vlevo.</p>';
+        return;
+      }
+
+      list.innerHTML = serviceDocs.map(d => {
+        const isMd = /\.(md|markdown)$/i.test(d.fileName || '') || String(d.id || '').includes('-md-');
+        const isNote = !d.fileName;
+        const typeBadge = isNote
+          ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-semibold">Poznámka</span>'
+          : isMd
+            ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold">MD</span>'
+            : '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-semibold">PDF</span>';
+        const visClass = d.visibility === 'public'
+          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+          : 'bg-amber-50 text-amber-700 border-amber-200';
+        const visLabel = d.visibility === 'public' ? 'Zákazníci + topenáři' : 'Jen topenáři';
+        const scopeLabel = d.boilerName ? `🔥 ${d.boilerName}` : '🌐 Všechny kotle';
+        const chars = (d.content || '').length.toLocaleString('cs-CZ');
+
+        return `
+          <div class="rounded-xl border border-slate-200 p-3.5 bg-slate-50/50 flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0 space-y-1 flex-1">
+              <div class="text-xs font-semibold text-slate-900 flex flex-wrap items-center gap-1.5">
+                <span>🛠️</span>
+                <span class="break-words">${escapeHtml(d.title)}</span>
+                ${typeBadge}
+                <span class="text-[10px] px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">${escapeHtml(scopeLabel)}</span>
+              </div>
+              <div class="text-[11px] text-slate-500">
+                ${d.fileName ? `Soubor: <code>${escapeHtml(d.fileName)}</code> • ` : ''}${chars} znaků • Aktualizováno: ${escapeHtml(d.updatedAt || '-')}
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+              <button type="button" data-srv-toggle-vis="${escapeHtml(d.id)}" class="text-[11px] px-2 py-1 rounded-lg border ${visClass} font-medium hover:opacity-80">
+                ${visLabel}
+              </button>
+              <button type="button" data-srv-preview="${escapeHtml(d.id)}" class="text-xs px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">
+                Náhled
+              </button>
+              <button type="button" data-srv-del="${escapeHtml(d.id)}" class="text-xs px-2.5 py-1 rounded-lg border border-red-200 text-red-700 bg-red-50 hover:bg-red-100">
+                Smazat
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
     function renderDashboard() {
       renderBoilersSection();
+      renderServiceSection();
       renderVideosSection();
       renderFooterEditor();
       renderQuickPromptsSection();
@@ -2041,6 +2196,7 @@
         btn.className = 'admin-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-blaze-600 text-white';
 
         document.getElementById('tabPanelBoilers').classList.toggle('hidden', tab !== 'boilers');
+        document.getElementById('tabPanelService').classList.toggle('hidden', tab !== 'service');
         document.getElementById('tabPanelVideos').classList.toggle('hidden', tab !== 'videos');
         document.getElementById('tabPanelDocs').classList.toggle('hidden', tab !== 'docs');
         document.getElementById('tabPanelRules').classList.toggle('hidden', tab !== 'rules');
@@ -2048,6 +2204,241 @@
         document.getElementById('tabPanelFooter').classList.toggle('hidden', tab !== 'footer');
         document.getElementById('tabPanelQuickPrompts').classList.toggle('hidden', tab !== 'quickPrompts');
       });
+    });
+
+    // Nahrávání PDF / .MD a rychlých poznámek v sekci 🛠️ Servis (praxe)
+    async function handleServiceFilesUpload(fileList) {
+      const isPdfFile = (f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
+      const isMdFile = (f) => /\.(md|markdown)$/i.test(f.name) || f.type === 'text/markdown';
+      const files = Array.from(fileList || []).filter(f => isPdfFile(f) || isMdFile(f));
+      if (files.length === 0) {
+        showNotice('Vyberte prosím alespoň jeden soubor ve formátu PDF (.pdf) nebo Markdown (.md).', 'error');
+        return;
+      }
+
+      const selectedBoilerId = document.getElementById('serviceBoilerSelect').value || '';
+      const selectedBoiler = selectedBoilerId ? state.boilers.find(b => b.id === selectedBoilerId) : null;
+      const visibility = document.getElementById('serviceVisibilitySelect').value || 'public';
+
+      const progressBox = document.getElementById('serviceProgressBox');
+      const progressText = document.getElementById('serviceProgressText');
+      const progressPct = document.getElementById('serviceProgressPct');
+      const progressBar = document.getElementById('serviceProgressBar');
+      progressBox.classList.remove('hidden');
+
+      try {
+        const needsPdfJs = files.some(isPdfFile);
+        let pdfjsLib = null;
+        if (needsPdfJs) {
+          progressText.textContent = 'Načítám PDF.js modul...';
+          progressPct.textContent = '5%';
+          progressBar.style.width = '5%';
+          pdfjsLib = await loadPdfJs();
+        }
+
+        const today = new Date().toISOString().slice(0, 10);
+        let savedParts = 0;
+
+        for (let fileIdx = 0; fileIdx < files.length; fileIdx++) {
+          const file = files[fileIdx];
+          const isMd = isMdFile(file);
+          let fullText = '';
+          let totalPages = 0;
+
+          if (isMd) {
+            progressText.textContent = `${file.name}: načítám Markdown (.md)...`;
+            progressPct.textContent = '50%';
+            progressBar.style.width = '50%';
+            fullText = (await file.text()).trim();
+          } else {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            totalPages = pdfDoc.numPages;
+            const pageTexts = [];
+            for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+              const pct = Math.round(((fileIdx + pageNum / totalPages) / files.length) * 90) + 5;
+              progressText.textContent = `${file.name}: extrahuji stranu ${pageNum} z ${totalPages}...`;
+              progressPct.textContent = `${pct}%`;
+              progressBar.style.width = `${pct}%`;
+              const page = await pdfDoc.getPage(pageNum);
+              const textContent = await page.getTextContent();
+              const pageStr = textContent.items.map(i => (typeof i.str === 'string' ? i.str : '')).join(' ').replace(/\s+/g, ' ').trim();
+              if (pageStr) pageTexts.push(`[Strana ${pageNum}]\n${pageStr}`);
+            }
+            fullText = pageTexts.join('\n\n').trim();
+          }
+
+          if (!fullText) {
+            showNotice(`Soubor „${file.name}“ neobsahuje čitelný text.`, 'error');
+            continue;
+          }
+
+          const contentHash = await computeSha256(fullText);
+          const duplicateInfo = findDuplicatePdfDoc(fullText, contentHash, file.name, selectedBoilerId || '');
+          let resolution = 'new';
+          if (duplicateInfo) {
+            resolution = await askDuplicateResolution(file.name, duplicateInfo, selectedBoiler || { name: 'Servisní praxe (všechny kotle)' });
+            if (resolution === 'skip') continue;
+          }
+
+          const baseName = file.name.replace(/\.(pdf|md|markdown)$/i, '').replace(/[_-]+/g, ' ').trim();
+          const kindTag = isMd ? 'md' : 'pdf';
+          const uniqueSuffix = resolution === 'new' && duplicateInfo ? `-${Date.now().toString(36)}` : '';
+          const baseDocId = (resolution === 'overwrite' && duplicateInfo)
+            ? duplicateInfo.doc.id.replace(/-cast-\d+$/, '')
+            : `srv-${kindTag}-${slugify(baseName)}${uniqueSuffix}`.slice(0, 110);
+          const category = (selectedBoiler ? `Servisní praxe: ${selectedBoiler.name}` : 'Servisní praxe').slice(0, 100);
+
+          const chunks = [];
+          for (let offset = 0; offset < fullText.length; offset += MAX_DOC_CONTENT_CHARS) {
+            chunks.push(fullText.slice(offset, offset + MAX_DOC_CONTENT_CHARS));
+          }
+
+          for (let cIdx = 0; cIdx < chunks.length; cIdx++) {
+            const docId = (resolution === 'overwrite' && chunks.length === 1 && duplicateInfo)
+              ? duplicateInfo.doc.id
+              : (chunks.length > 1 ? `${baseDocId}-cast-${cIdx + 1}` : baseDocId);
+            const partSuffix = chunks.length > 1 ? ` (část ${cIdx + 1}/${chunks.length})` : '';
+            const payload = {
+              id: docId,
+              title: `${baseName}${partSuffix}`.slice(0, 200),
+              category,
+              content: chunks[cIdx],
+              enabled: true,
+              visibility,
+              updatedAt: today,
+              fileName: file.name.slice(0, 255),
+              pageCount: totalPages,
+              contentHash
+            };
+            if (selectedBoiler) {
+              payload.boilerId = selectedBoiler.id;
+              payload.boilerName = selectedBoiler.name;
+              if (selectedBoiler.regulatorType) payload.regulatorType = selectedBoiler.regulatorType;
+            }
+            await setDoc(doc(db, 'docs', docId), payload);
+            savedParts++;
+          }
+        }
+
+        if (savedParts > 0) {
+          showNotice(`Uloženo ${savedParts} záznamů ze servisní praxe do Firestore. AI Gemini je nyní bere v potaz s vysokou prioritou.`);
+          await loadAllCollections();
+        }
+      } catch (err) {
+        showNotice(`Chyba při nahrávání servisního podkladu: ${err.message}`, 'error');
+      } finally {
+        setTimeout(() => {
+          progressBox.classList.add('hidden');
+          progressBar.style.width = '0%';
+        }, 700);
+        document.getElementById('serviceFileInput').value = '';
+      }
+    }
+
+    document.getElementById('serviceFileInput').addEventListener('change', (e) => {
+      if (e.target.files?.length) handleServiceFilesUpload(e.target.files);
+    });
+    const srvDrop = document.getElementById('serviceDropZone');
+    srvDrop.addEventListener('dragover', (e) => { e.preventDefault(); srvDrop.classList.add('border-blaze-500', 'bg-blaze-50/70'); });
+    srvDrop.addEventListener('dragleave', () => { srvDrop.classList.remove('border-blaze-500', 'bg-blaze-50/70'); });
+    srvDrop.addEventListener('drop', (e) => {
+      e.preventDefault();
+      srvDrop.classList.remove('border-blaze-500', 'bg-blaze-50/70');
+      if (e.dataTransfer?.files?.length) handleServiceFilesUpload(e.dataTransfer.files);
+    });
+
+    document.getElementById('serviceNoteForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const title = document.getElementById('serviceNoteTitleInput').value.trim().slice(0, 200);
+      const content = document.getElementById('serviceNoteContentInput').value.trim().slice(0, 200000);
+      if (!title || !content) return;
+
+      const selectedBoilerId = document.getElementById('serviceBoilerSelect').value || '';
+      const selectedBoiler = selectedBoilerId ? state.boilers.find(b => b.id === selectedBoilerId) : null;
+      const visibility = document.getElementById('serviceVisibilitySelect').value || 'public';
+      const today = new Date().toISOString().slice(0, 10);
+      const id = `srv-note-${slugify(title).slice(0, 60)}-${Date.now().toString(36)}`.slice(0, 120);
+      const contentHash = await computeSha256(content);
+
+      const payload = {
+        id,
+        title,
+        category: (selectedBoiler ? `Servisní praxe: ${selectedBoiler.name}` : 'Servisní praxe').slice(0, 100),
+        content,
+        enabled: true,
+        visibility,
+        updatedAt: today,
+        contentHash
+      };
+      if (selectedBoiler) {
+        payload.boilerId = selectedBoiler.id;
+        payload.boilerName = selectedBoiler.name;
+        if (selectedBoiler.regulatorType) payload.regulatorType = selectedBoiler.regulatorType;
+      }
+
+      try {
+        await setDoc(doc(db, 'docs', id), payload);
+        document.getElementById('serviceNoteForm').reset();
+        showNotice(`Servisní zkušenost „${title}“ byla uložena do Firestore pro AI Gemini.`);
+        await loadAllCollections();
+      } catch (err) {
+        showNotice(`Chyba ukládání servisní zkušenosti: ${err.message}`, 'error');
+      }
+    });
+
+    document.getElementById('firestoreServiceDocsList').addEventListener('click', async (e) => {
+      const toggleId = e.target.getAttribute('data-srv-toggle-vis');
+      if (toggleId) {
+        const d = state.docs.find(item => item.id === toggleId);
+        if (!d) return;
+        const nextVis = d.visibility === 'public' ? 'technician' : 'public';
+        const updated = {
+          id: d.id,
+          title: d.title,
+          category: d.category,
+          content: d.content,
+          enabled: d.enabled !== false,
+          visibility: nextVis,
+          updatedAt: new Date().toISOString().slice(0, 10)
+        };
+        if (d.boilerId) updated.boilerId = d.boilerId;
+        if (d.boilerName) updated.boilerName = d.boilerName;
+        if (d.fileName) updated.fileName = d.fileName;
+        if (typeof d.pageCount === 'number') updated.pageCount = d.pageCount;
+        if (d.regulatorType) updated.regulatorType = d.regulatorType;
+        if (d.contentHash) updated.contentHash = d.contentHash;
+        try {
+          await setDoc(doc(db, 'docs', d.id), updated);
+          showNotice(`Přístupnost změněna na: ${nextVis}.`);
+          await loadAllCollections();
+        } catch (err) {
+          showNotice(`Chyba změny přístupnosti: ${err.message}`, 'error');
+        }
+        return;
+      }
+
+      const previewId = e.target.getAttribute('data-srv-preview');
+      if (previewId) {
+        const d = state.docs.find(item => item.id === previewId);
+        if (!d) return;
+        document.getElementById('previewModalTitle').textContent = d.title;
+        document.getElementById('previewModalMeta').textContent = `${d.category} • ${(d.content || '').length.toLocaleString('cs-CZ')} znaků • Přístup: ${d.visibility}`;
+        document.getElementById('previewModalContent').textContent = d.content || '';
+        document.getElementById('previewDocModal').classList.remove('hidden');
+        return;
+      }
+
+      const delId = e.target.getAttribute('data-srv-del');
+      if (delId && confirm('Opravdu smazat tento záznam ze servisní praxe?')) {
+        try {
+          await deleteDoc(doc(db, 'docs', delId));
+          showNotice('Servisní záznam byl smazán.');
+          await loadAllCollections();
+        } catch (err) {
+          showNotice(`Chyba mazání: ${err.message}`, 'error');
+        }
+      }
     });
 
     // Správa rychlých dotazů (CRUD + výchozí sada + náhled videa)
