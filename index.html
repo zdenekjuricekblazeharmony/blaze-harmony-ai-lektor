@@ -3,7 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <title>AI Lektor &amp; BLAZE HARMONY | Technická podpora</title>
+  <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -31,6 +35,8 @@
     };
   </script>
   <style>
+    /* Rychlejší odezva dotyku na mobilech a tabletech bez 300ms prodlevy */
+    button, a, select, input, textarea { touch-action: manipulation; }
     /* Jemné posuvníky pro lepší čitelnost na desktopu */
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
@@ -2114,10 +2120,15 @@
       tabVideosBtn.addEventListener('click', () => switchMainTab('videos'));
       tabSparePartsBtn?.addEventListener('click', () => switchMainTab('spareParts'));
 
-      // Vyhledávání a otevírání PDF v sekci Náhradní díly
+      // Vyhledávání a otevírání PDF v sekci Náhradní díly (s 180ms debounce pro plynulost na mobilech)
+      let spareSearchTimer = null;
       document.getElementById('sparePartsSearchInput')?.addEventListener('input', (e) => {
-        state.sparePartsSearchQuery = e.target.value || '';
-        renderSparePartsView();
+        const val = e.target.value || '';
+        clearTimeout(spareSearchTimer);
+        spareSearchTimer = setTimeout(() => {
+          state.sparePartsSearchQuery = val;
+          renderSparePartsView();
+        }, 180);
       });
       document.getElementById('sparePartsBoilerFilter')?.addEventListener('change', (e) => {
         state.sparePartsBoilerFilter = e.target.value || '';
@@ -2141,10 +2152,15 @@
         if (e.target.id === 'pdfViewerModal') closePdfViewerModal();
       });
 
-      // Filtrování a přehrávání video návodů
+      // Filtrování a přehrávání video návodů (s 150ms debounce)
+      let videoSearchTimer = null;
       document.getElementById('videoSearchInput').addEventListener('input', (e) => {
-        state.videoSearchQuery = e.target.value || '';
-        renderVideosGallery();
+        const val = e.target.value || '';
+        clearTimeout(videoSearchTimer);
+        videoSearchTimer = setTimeout(() => {
+          state.videoSearchQuery = val;
+          renderVideosGallery();
+        }, 150);
       });
       document.getElementById('videoCategoryFilters').addEventListener('click', (e) => {
         const cat = e.target.getAttribute('data-video-cat');
@@ -2357,7 +2373,7 @@
 
       galleryEl.innerHTML = filtered.map(v => {
         const thumbHtml = v.thumbnailUrl
-          ? `<img src="${escapeHtml(v.thumbnailUrl)}" alt="${escapeHtml(v.title)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" loading="lazy" />`
+          ? `<img src="${escapeHtml(v.thumbnailUrl)}" alt="${escapeHtml(v.title)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" loading="lazy" decoding="async" />`
           : `<div class="w-full h-full bg-gradient-to-br from-slate-800 to-slate-900 flex items-center justify-center text-white/70 text-xs font-medium">${v.platform === 'vimeo' ? 'Vimeo Video' : 'YouTube Video'}</div>`;
 
         const platBadge = v.platform === 'vimeo'
@@ -2600,7 +2616,8 @@
       if (loading) loading.classList.remove('hidden');
 
       try {
-        let baseUrl = sp.pdfUrl || sparePartBlobCache.get(sp.id) || '';
+        const safeExternalUrl = (sp.pdfUrl && /^https?:\/\//i.test(sp.pdfUrl)) ? sp.pdfUrl : '';
+        let baseUrl = safeExternalUrl || sparePartBlobCache.get(sp.id) || '';
         if (!baseUrl) {
           const chunksSnap = await getDocs(collection(db, 'spare_parts', sp.id, 'chunks'));
           const b64 = chunksSnap.docs
@@ -3081,6 +3098,16 @@
       });
     }
 
+    let googleTranslateScriptLoaded = false;
+    function ensureGoogleTranslateLoaded() {
+      if (googleTranslateScriptLoaded || window.google?.translate?.TranslateElement) return;
+      googleTranslateScriptLoaded = true;
+      const s = document.createElement('script');
+      s.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+      s.async = true;
+      document.body.appendChild(s);
+    }
+
     function applyGoogleTranslateLanguage(lang, { silentReload = true } = {}) {
       if (!SUPPORTED_LANGS.includes(lang)) return;
       localStorage.setItem('bh_lektor_lang_v1', lang);
@@ -3109,6 +3136,7 @@
         document.cookie = `googtrans=${cookieVal}; path=/; domain=.${location.hostname}; SameSite=Lax`;
       }
 
+      ensureGoogleTranslateLoaded();
       const combo = document.querySelector('.goog-te-combo');
       if (combo) {
         combo.value = lang;
@@ -3120,7 +3148,7 @@
             retryCombo.value = lang;
             retryCombo.dispatchEvent(new Event('change'));
           }
-        }, 800);
+        }, 900);
       }
     }
 
@@ -3149,7 +3177,11 @@
         setTimeout(() => applyGoogleTranslateLanguage(activeLang), 500);
       }
     };
+
+    // Načíst Google Překladač pouze pokud je zvolen cizí jazyk (úspora dat a rychlosti pro CZ uživatele)
+    if (initialLang !== 'cs') {
+      ensureGoogleTranslateLoaded();
+    }
   </script>
-  <script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit" async></script>
 </body>
 </html>
