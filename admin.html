@@ -268,15 +268,24 @@
             </button>
           </div>
 
-          <button
-            id="openAddBoilerWideBtn"
-            type="button"
-            class="w-full py-2 px-3 rounded-xl border-2 border-dashed border-blaze-300 bg-blaze-50/60 hover:bg-blaze-50 text-blaze-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition"
-          >
-            <span class="text-base leading-none">＋</span> Přidat typ kotle nebo příslušenství
-          </button>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button
+              id="openAddBoilerWideBtn"
+              type="button"
+              class="py-2 px-2.5 rounded-xl border-2 border-dashed border-blaze-300 bg-blaze-50/60 hover:bg-blaze-50 text-blaze-700 text-[11px] font-semibold flex items-center justify-center gap-1 transition"
+            >
+              <span>＋</span> Přidat kotel
+            </button>
+            <button
+              id="openAddRegulatorWideBtn"
+              type="button"
+              class="py-2 px-2.5 rounded-xl border-2 border-dashed border-indigo-300 bg-indigo-50/60 hover:bg-indigo-50 text-indigo-700 text-[11px] font-semibold flex items-center justify-center gap-1 transition"
+            >
+              <span>＋</span> Přidat regulátor
+            </button>
+          </div>
 
-          <div id="boilersList" class="space-y-2 pt-1"></div>
+          <div id="boilersList" class="space-y-3 pt-1"></div>
         </div>
 
         <!-- Pravý panel: detail vybraného kotle a nahrávání PDF -->
@@ -740,13 +749,17 @@
         <input id="boilerEditId" type="hidden" value="" />
         <div>
           <label class="block text-xs font-medium text-slate-700 mb-1">Druh položky</label>
-          <div class="grid grid-cols-2 gap-2">
-            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-300 cursor-pointer has-[:checked]:border-blaze-500 has-[:checked]:bg-blaze-50">
+          <div class="grid grid-cols-3 gap-1.5">
+            <label class="flex items-center justify-center gap-1.5 p-2 rounded-xl border border-slate-300 cursor-pointer has-[:checked]:border-blaze-500 has-[:checked]:bg-blaze-50">
               <input type="radio" name="boilerKind" value="boiler" checked class="text-blaze-600" />
-              <span class="text-xs font-medium">🔥 Typ kotle</span>
+              <span class="text-xs font-medium">🔥 Kotel</span>
             </label>
-            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-300 cursor-pointer has-[:checked]:border-blaze-500 has-[:checked]:bg-blaze-50">
-              <input type="radio" name="boilerKind" value="accessory" class="text-blaze-600" />
+            <label class="flex items-center justify-center gap-1.5 p-2 rounded-xl border border-slate-300 cursor-pointer has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50">
+              <input type="radio" name="boilerKind" value="regulator" class="text-indigo-600" />
+              <span class="text-xs font-medium">🎛️ Regulátor</span>
+            </label>
+            <label class="flex items-center justify-center gap-1.5 p-2 rounded-xl border border-slate-300 cursor-pointer has-[:checked]:border-sky-500 has-[:checked]:bg-sky-50">
+              <input type="radio" name="boilerKind" value="accessory" class="text-sky-600" />
               <span class="text-xs font-medium">🔧 Příslušenství</span>
             </label>
           </div>
@@ -783,28 +796,42 @@
           </datalist>
         </div>
 
-        <div>
-          <label for="boilerRegulatorInput" class="block text-xs font-medium text-slate-700 mb-1">
-            🎛️ Typ regulátoru (důležité pro správné odpovědi AI Gemini)
-          </label>
-          <input
-            id="boilerRegulatorInput"
-            type="text"
-            list="regulatorSuggestions"
-            placeholder="Např. ecoMAX 860P3-B, ecoMAX 360, ecoTOUCH 860..."
-            class="w-full text-sm px-3 py-2 rounded-lg border border-indigo-300 bg-indigo-50/30 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
-          <datalist id="regulatorSuggestions">
-            <option value="ecoMAX 860P3-B"></option>
-            <option value="ecoMAX 860P3-O"></option>
-            <option value="ecoMAX 860D"></option>
-            <option value="ecoMAX 360"></option>
-            <option value="ecoMAX 850"></option>
-            <option value="ecoTOUCH 860"></option>
-            <option value="Bez regulátoru"></option>
-          </datalist>
-          <p class="text-[11px] text-slate-500 mt-1">
-            AI díky tomuto poli přesně ví, jaký regulátor patří k tomuto typu kotle a ze kterého návodu má čerpat.
+        <div id="boilerRegulatorFieldGroup" class="space-y-2 rounded-xl border border-indigo-200 bg-indigo-50/40 p-3">
+          <div>
+            <label for="boilerRegulatorSelect" class="block text-xs font-semibold text-indigo-950 mb-1">
+              🎛️ Přiřazený regulátor ze sekce „Regulátory“ (pro AI Gemini)
+            </label>
+            <select
+              id="boilerRegulatorSelect"
+              class="w-full text-xs sm:text-sm font-medium px-3 py-2 rounded-lg border border-indigo-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="">-- Vyberte vytvořený regulátor (nebo zadejte ručně níže) --</option>
+            </select>
+          </div>
+          <div>
+            <label for="boilerRegulatorInput" class="block text-[11px] font-medium text-slate-600 mb-1">
+              Název regulátoru (vyplní se automaticky z výběru výše nebo lze napsat ručně)
+            </label>
+            <input
+              id="boilerRegulatorInput"
+              type="text"
+              list="regulatorSuggestions"
+              placeholder="Např. ecoMAX 860P3-B, evoMAX 960 D, ecoMAX 360..."
+              class="w-full text-xs px-3 py-1.5 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+            <datalist id="regulatorSuggestions">
+              <option value="ecoMAX 860P3-B"></option>
+              <option value="ecoMAX 860P3-O"></option>
+              <option value="ecoMAX 860D"></option>
+              <option value="evoMAX 960 D"></option>
+              <option value="ecoMAX 360"></option>
+              <option value="ecoMAX 850"></option>
+              <option value="ecoTOUCH 860"></option>
+              <option value="Bez regulátoru"></option>
+            </datalist>
+          </div>
+          <p class="text-[11px] text-indigo-800/80">
+            AI Gemini automaticky spojí PDF/.md návody tohoto kotle se všemi návody nahranými u vybraného regulátoru.
           </p>
         </div>
 
@@ -1275,15 +1302,20 @@
       const list = document.getElementById('boilersList');
 
       if (state.boilers.length === 0) {
-        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">Zatím jste nevytvořili žádný typ kotle ani příslušenství. Klikněte na tlačítko <strong>＋</strong> výše.</p>';
+        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">Zatím jste nevytvořili žádný typ kotle, regulátor ani příslušenství. Klikněte na tlačítko <strong>＋</strong> výše.</p>';
       } else {
-        list.innerHTML = state.boilers.map(b => {
+        const renderCard = (b) => {
           const pdfCount = state.docs.filter(d => d.boilerId === b.id).length;
           const isSelected = b.id === state.selectedBoilerId;
-          const icon = b.kind === 'accessory' ? '🔧' : '🔥';
+          const icon = b.kind === 'regulator' ? '🎛️' : (b.kind === 'accessory' ? '🔧' : '🔥');
+          const kindText = b.kind === 'regulator' ? 'Regulátor' : (b.kind === 'accessory' ? 'Příslušenství' : 'Kotel');
           const activeClass = isSelected
-            ? 'border-blaze-500 bg-blaze-50 ring-1 ring-blaze-400'
+            ? (b.kind === 'regulator' ? 'border-indigo-500 bg-indigo-50 ring-1 ring-indigo-400' : 'border-blaze-500 bg-blaze-50 ring-1 ring-blaze-400')
             : 'border-slate-200 bg-white hover:bg-slate-50';
+
+          const linkedReg = b.regulatorId ? state.boilers.find(r => r.id === b.regulatorId) : null;
+          const regDisplay = linkedReg ? linkedReg.name : (b.regulatorType || '');
+          const regDocsCount = linkedReg ? state.docs.filter(d => d.boilerId === linkedReg.id).length : 0;
 
           return `
             <div
@@ -1296,18 +1328,18 @@
                   <span class="truncate">${escapeHtml(b.name)}</span>
                 </div>
                 <div class="text-[11px] text-slate-500 mt-0.5">
-                  ${escapeHtml(b.series)} • ${b.kind === 'accessory' ? 'Příslušenství' : 'Kotel'}
+                  ${escapeHtml(b.series)} • ${kindText}
                 </div>
-                ${b.regulatorType ? `<div class="text-[10px] font-semibold text-indigo-700 mt-1 truncate">🎛️ ${escapeHtml(b.regulatorType)}</div>` : ''}
+                ${b.kind !== 'regulator' && regDisplay ? `<div class="text-[10px] font-semibold text-indigo-700 mt-1 truncate">🎛️ ${escapeHtml(regDisplay)}${linkedReg ? ` (+${regDocsCount} náv.)` : ''}</div>` : ''}
               </div>
               <div class="flex flex-col items-end gap-1.5 shrink-0">
                 <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                  ${pdfCount} PDF
+                  ${pdfCount} náv.
                 </span>
                 <button
                   type="button"
                   data-edit-boiler="${escapeHtml(b.id)}"
-                  title="Upravit kartu kotle a regulátor"
+                  title="Upravit kartu a přiřazený regulátor"
                   class="text-[10px] px-2 py-0.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700"
                 >
                   ✏️ Upravit
@@ -1315,7 +1347,40 @@
               </div>
             </div>
           `;
-        }).join('');
+        };
+
+        const boilersGroup = state.boilers.filter(b => b.kind !== 'regulator' && b.kind !== 'accessory');
+        const regulatorsGroup = state.boilers.filter(b => b.kind === 'regulator');
+        const accessoriesGroup = state.boilers.filter(b => b.kind === 'accessory');
+
+        const blocks = [];
+        blocks.push(`
+          <div class="space-y-1.5">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-1 flex items-center justify-between">
+              <span>🔥 Kotle (${boilersGroup.length})</span>
+            </div>
+            ${boilersGroup.length > 0 ? boilersGroup.map(renderCard).join('') : '<p class="text-[11px] text-slate-400 px-1">Žádné kotle.</p>'}
+          </div>
+        `);
+        blocks.push(`
+          <div class="space-y-1.5 pt-2 border-t border-slate-200">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-700 px-1 flex items-center justify-between">
+              <span>🎛️ Regulátory (${regulatorsGroup.length})</span>
+            </div>
+            ${regulatorsGroup.length > 0 ? regulatorsGroup.map(renderCard).join('') : '<p class="text-[11px] text-slate-400 px-1">Klikněte na „＋ Přidat regulátor“ a vložte návody regulátorů.</p>'}
+          </div>
+        `);
+        if (accessoriesGroup.length > 0) {
+          blocks.push(`
+            <div class="space-y-1.5 pt-2 border-t border-slate-200">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-sky-700 px-1">
+                <span>🔧 Příslušenství (${accessoriesGroup.length})</span>
+              </div>
+              ${accessoriesGroup.map(renderCard).join('')}
+            </div>
+          `);
+        }
+        list.innerHTML = blocks.join('');
       }
 
       const selected = state.boilers.find(b => b.id === state.selectedBoilerId);
@@ -1332,7 +1397,10 @@
       detailPanel.classList.remove('hidden');
 
       const kindBadge = document.getElementById('detailBoilerKindBadge');
-      if (selected.kind === 'accessory') {
+      if (selected.kind === 'regulator') {
+        kindBadge.textContent = '🎛️ Regulátor';
+        kindBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200';
+      } else if (selected.kind === 'accessory') {
         kindBadge.textContent = '🔧 Příslušenství kotle';
         kindBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200';
       } else {
@@ -1342,8 +1410,13 @@
 
       document.getElementById('detailBoilerSeriesBadge').textContent = `Řada: ${selected.series}`;
       const regBadge = document.getElementById('detailBoilerRegulatorBadge');
-      if (selected.regulatorType) {
-        regBadge.textContent = `🎛️ Regulátor: ${selected.regulatorType}`;
+      const linkedRegObj = selected.regulatorId ? state.boilers.find(r => r.id === selected.regulatorId) : null;
+      const linkedRegDocs = linkedRegObj ? state.docs.filter(d => d.boilerId === linkedRegObj.id).length : 0;
+      if (selected.kind !== 'regulator' && (linkedRegObj || selected.regulatorType)) {
+        const regName = linkedRegObj ? linkedRegObj.name : selected.regulatorType;
+        regBadge.textContent = linkedRegObj
+          ? `🎛️ Regulátor: ${regName} (propojeno +${linkedRegDocs} návodů)`
+          : `🎛️ Regulátor: ${regName}`;
         regBadge.classList.remove('hidden');
       } else {
         regBadge.classList.add('hidden');
@@ -1862,9 +1935,11 @@
           const baseDocId = (resolution === 'overwrite' && duplicateInfo)
             ? duplicateInfo.doc.id.replace(/-cast-\d+$/, '')
             : `${idPrefix}-${slugify(selectedBoiler.id)}-${slugify(baseName)}${uniqueSuffix}`.slice(0, 110);
-          const category = (selectedBoiler.kind === 'accessory'
-            ? `Příslušenství: ${selectedBoiler.name}`
-            : `Kotel: ${selectedBoiler.name}`).slice(0, 100);
+          const category = (selectedBoiler.kind === 'regulator'
+            ? `Regulátor: ${selectedBoiler.name}`
+            : selectedBoiler.kind === 'accessory'
+              ? `Příslušenství: ${selectedBoiler.name}`
+              : `Kotel: ${selectedBoiler.name}`).slice(0, 100);
 
           // Automatické rozdělení velmi dlouhých PDF nad 190 000 znaků
           const chunks = [];
@@ -1893,7 +1968,9 @@
               pageCount: totalPages,
               contentHash
             };
-            if (selectedBoiler.regulatorType) {
+            if (selectedBoiler.kind === 'regulator') {
+              docPayload.regulatorType = String(selectedBoiler.name).slice(0, 150);
+            } else if (selectedBoiler.regulatorType) {
               docPayload.regulatorType = String(selectedBoiler.regulatorType).slice(0, 150);
             }
 
@@ -2324,9 +2401,41 @@
       }
     });
 
-    // Modál: Přidat / Upravit kotel / příslušenství (+)
+    // Modál: Přidat / Upravit kotel / regulátor / příslušenství (+)
     const addBoilerModal = document.getElementById('addBoilerModal');
-    const openAddBoilerModal = (boilerToEdit = null) => {
+    const populateRegulatorSelectOptions = (selectedRegId = '') => {
+      const regSelect = document.getElementById('boilerRegulatorSelect');
+      const regs = state.boilers.filter(b => b.kind === 'regulator');
+      let html = '<option value="">-- Vyberte vytvořený regulátor (nebo zadejte ručně níže) --</option>';
+      html += regs.map(r => {
+        const cnt = state.docs.filter(d => d.boilerId === r.id).length;
+        return `<option value="${escapeHtml(r.id)}">🎛️ ${escapeHtml(r.name)} (${cnt} návodů)</option>`;
+      }).join('');
+      regSelect.innerHTML = html;
+      regSelect.value = selectedRegId && regs.some(r => r.id === selectedRegId) ? selectedRegId : '';
+    };
+
+    const toggleRegulatorFieldVisibility = () => {
+      const kind = document.querySelector('input[name="boilerKind"]:checked')?.value || 'boiler';
+      const group = document.getElementById('boilerRegulatorFieldGroup');
+      group.classList.toggle('hidden', kind === 'regulator');
+      if (kind === 'regulator' && !document.getElementById('boilerSeriesInput').value.trim()) {
+        document.getElementById('boilerSeriesInput').value = 'Regulátory';
+      }
+    };
+
+    document.querySelectorAll('input[name="boilerKind"]').forEach(r => {
+      r.addEventListener('change', toggleRegulatorFieldVisibility);
+    });
+
+    document.getElementById('boilerRegulatorSelect').addEventListener('change', (e) => {
+      const reg = state.boilers.find(b => b.id === e.target.value);
+      if (reg) {
+        document.getElementById('boilerRegulatorInput').value = reg.name;
+      }
+    });
+
+    const openAddBoilerModal = (boilerToEdit = null, presetKind = 'boiler') => {
       document.getElementById('addBoilerForm').reset();
       if (boilerToEdit) {
         document.getElementById('boilerModalTitle').textContent = `✏️ Upravit: ${boilerToEdit.name}`;
@@ -2336,20 +2445,31 @@
         document.getElementById('boilerSeriesInput').value = boilerToEdit.series || '';
         document.getElementById('boilerRegulatorInput').value = boilerToEdit.regulatorType || '';
         document.getElementById('boilerDescInput').value = boilerToEdit.description || '';
-        const radio = document.querySelector(`input[name="boilerKind"][value="${boilerToEdit.kind === 'accessory' ? 'accessory' : 'boiler'}"]`);
+        const kVal = ['boiler', 'regulator', 'accessory'].includes(boilerToEdit.kind) ? boilerToEdit.kind : 'boiler';
+        const radio = document.querySelector(`input[name="boilerKind"][value="${kVal}"]`);
         if (radio) radio.checked = true;
+        populateRegulatorSelectOptions(boilerToEdit.regulatorId || '');
       } else {
-        document.getElementById('boilerModalTitle').textContent = '＋ Nový typ kotle / příslušenství';
-        document.getElementById('boilerModalSubmitBtn').textContent = 'Vytvořit položku';
+        const isReg = presetKind === 'regulator';
+        document.getElementById('boilerModalTitle').textContent = isReg
+          ? '＋ Nový regulátor (kategorie Regulátory)'
+          : '＋ Nový typ kotle / příslušenství';
+        document.getElementById('boilerModalSubmitBtn').textContent = isReg ? 'Vytvořit regulátor' : 'Vytvořit položku';
         document.getElementById('boilerEditId').value = '';
+        const radio = document.querySelector(`input[name="boilerKind"][value="${presetKind}"]`);
+        if (radio) radio.checked = true;
+        if (isReg) document.getElementById('boilerSeriesInput').value = 'Regulátory';
+        populateRegulatorSelectOptions('');
       }
+      toggleRegulatorFieldVisibility();
       addBoilerModal.classList.remove('hidden');
       document.getElementById('boilerNameInput').focus();
     };
     const closeAddBoilerModal = () => addBoilerModal.classList.add('hidden');
 
-    document.getElementById('openAddBoilerModalBtn').addEventListener('click', () => openAddBoilerModal(null));
-    document.getElementById('openAddBoilerWideBtn').addEventListener('click', () => openAddBoilerModal(null));
+    document.getElementById('openAddBoilerModalBtn').addEventListener('click', () => openAddBoilerModal(null, 'boiler'));
+    document.getElementById('openAddBoilerWideBtn').addEventListener('click', () => openAddBoilerModal(null, 'boiler'));
+    document.getElementById('openAddRegulatorWideBtn').addEventListener('click', () => openAddBoilerModal(null, 'regulator'));
     document.getElementById('closeAddBoilerModalBtn').addEventListener('click', closeAddBoilerModal);
     document.getElementById('cancelAddBoilerBtn').addEventListener('click', closeAddBoilerModal);
     document.getElementById('editSelectedBoilerBtn').addEventListener('click', () => {
@@ -2363,10 +2483,16 @@
       const existing = editId ? state.boilers.find(b => b.id === editId) : null;
       const name = document.getElementById('boilerNameInput').value.trim();
       const series = document.getElementById('boilerSeriesInput').value.trim();
-      const regulatorType = document.getElementById('boilerRegulatorInput').value.trim();
+      const kindVal = document.querySelector('input[name="boilerKind"]:checked')?.value || 'boiler';
+      const kind = ['boiler', 'regulator', 'accessory'].includes(kindVal) ? kindVal : 'boiler';
+      const selectedRegId = kind === 'regulator' ? '' : (document.getElementById('boilerRegulatorSelect').value || '');
+      const selectedRegObj = selectedRegId ? state.boilers.find(b => b.id === selectedRegId) : null;
+      const regulatorType = kind === 'regulator'
+        ? ''
+        : (selectedRegObj ? selectedRegObj.name : document.getElementById('boilerRegulatorInput').value.trim());
       const description = document.getElementById('boilerDescInput').value.trim();
-      const kind = document.querySelector('input[name="boilerKind"]:checked')?.value === 'accessory' ? 'accessory' : 'boiler';
-      const id = editId || `${kind === 'accessory' ? 'acc' : 'boiler'}-${slugify(name)}`.slice(0, 120);
+      const prefix = kind === 'regulator' ? 'reg' : (kind === 'accessory' ? 'acc' : 'boiler');
+      const id = editId || `${prefix}-${slugify(name)}`.slice(0, 120);
       const today = new Date().toISOString().slice(0, 10);
 
       try {
@@ -2374,7 +2500,8 @@
           id,
           name: name.slice(0, 150),
           kind,
-          series: series.slice(0, 80),
+          series: (series || (kind === 'regulator' ? 'Regulátory' : 'Obecné')).slice(0, 80),
+          regulatorId: selectedRegId.slice(0, 128),
           regulatorType: regulatorType.slice(0, 150),
           description: description.slice(0, 500),
           createdAt: existing?.createdAt || today,
@@ -2382,21 +2509,25 @@
         };
         await setDoc(doc(db, 'boilers', id), boilerPayload);
 
-        // Pokud upravujeme existující kotel, propíšeme typ regulátoru a název i do jeho PDF dokumentů
+        // Pokud upravujeme existující kartu, propíšeme typ regulátoru a název i do jejích dokumentů
         if (existing) {
           const linkedDocs = state.docs.filter(d => d.boilerId === id);
           for (const d of linkedDocs) {
             const updatedDoc = {
               id: d.id,
               title: d.title,
-              category: (kind === 'accessory' ? `Příslušenství: ${name}` : `Kotel: ${name}`).slice(0, 100),
+              category: (kind === 'regulator'
+                ? `Regulátor: ${name}`
+                : kind === 'accessory'
+                  ? `Příslušenství: ${name}`
+                  : `Kotel: ${name}`).slice(0, 100),
               content: d.content,
               enabled: d.enabled !== false,
               visibility: d.visibility || 'public',
               updatedAt: today,
               boilerId: id,
               boilerName: name.slice(0, 150),
-              regulatorType: regulatorType.slice(0, 150)
+              regulatorType: (kind === 'regulator' ? name : regulatorType).slice(0, 150)
             };
             if (d.fileName) updatedDoc.fileName = d.fileName;
             if (typeof d.pageCount === 'number') updatedDoc.pageCount = d.pageCount;

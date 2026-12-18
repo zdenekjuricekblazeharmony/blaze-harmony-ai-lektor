@@ -43,14 +43,15 @@ rules_version = '2';
 // Collection: boilers
 // Document ID: {boilerId}
 // Fields:
-//   - id: string (required, immutable, 1..128 chars) - Boiler or accessory identifier
-//   - name: string (required, 1..150 chars) - Boiler or accessory name
-//   - kind: string (required, enum: 'boiler' | 'accessory') - Catalog item kind
+//   - id: string (required, immutable, 1..128 chars) - Boiler, regulator, or accessory identifier
+//   - name: string (required, 1..150 chars) - Boiler, regulator, or accessory name
+//   - kind: string (required, enum: 'boiler' | 'regulator' | 'accessory') - Catalog item kind
 //   - series: string (required, 1..80 chars) - Product series
 //   - description: string (required, 0..500 chars) - Short description
 //   - createdAt: string (required, immutable, ISO 8601 date/datetime, 10..64 chars) - Creation date/time
 //   - updatedAt: string (required, ISO 8601 date/datetime, 10..64 chars) - Last update date/time
 //   - regulatorType: string (optional, 0..150 chars) - Regulator type label
+//   - regulatorId: string (optional, 0..128 chars) - Linked regulator catalog identifier
 //
 // Collection: rules
 // Document ID: {ruleId}
@@ -234,16 +235,17 @@ service cloud.firestore {
 
     function isValidBoiler(data) {
       return hasRequiredFields(data, ['id', 'name', 'kind', 'series', 'description', 'createdAt', 'updatedAt']) &&
-        hasOnlyAllowedFields(data, ['id', 'name', 'kind', 'series', 'description', 'createdAt', 'updatedAt', 'regulatorType']) &&
+        hasOnlyAllowedFields(data, ['id', 'name', 'kind', 'series', 'description', 'createdAt', 'updatedAt', 'regulatorType', 'regulatorId']) &&
         validStringLength(data.id, 1, 128) &&
         validStringLength(data.name, 1, 150) &&
         data.kind is string &&
-        data.kind in ['boiler', 'accessory'] &&
+        data.kind in ['boiler', 'regulator', 'accessory'] &&
         validStringLength(data.series, 1, 80) &&
         validStringLength(data.description, 0, 500) &&
         isValidDateString(data.createdAt) &&
         isValidDateString(data.updatedAt) &&
-        isValidOptionalString(data, 'regulatorType', 0, 150);
+        isValidOptionalString(data, 'regulatorType', 0, 150) &&
+        isValidOptionalString(data, 'regulatorId', 0, 128);
     }
 
     function isValidRule(data) {
