@@ -319,15 +319,15 @@
               </div>
             </div>
 
-            <!-- PDF upload box -->
+            <!-- PDF / MD upload box -->
             <div class="rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 space-y-3" id="pdfDropZone">
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h4 class="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
-                    <span>📑</span> Nahrát PDF návod k vybranému kotli / příslušenství
+                    <span>📑</span> Nahrát PDF nebo Markdown (.md) návod k vybranému kotli / příslušenství
                   </h4>
                   <p class="text-[11px] text-slate-500">
-                    Text z PDF se automaticky vytěží přímo v prohlížeči a uloží do Firestore pro AI Lektora.
+                    Text z PDF i strukturované <code>.md</code> soubory se automaticky načtou přímo v prohlížeči, projdou kontrolou duplicit a uloží do Firestore pro AI Gemini.
                   </p>
                 </div>
                 <div class="flex items-center gap-2">
@@ -341,10 +341,10 @@
 
               <div class="flex flex-wrap items-center gap-3 pt-1">
                 <label class="cursor-pointer inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blaze-600 hover:bg-blaze-700 text-white text-xs font-semibold shadow-sm transition">
-                  <span class="text-base leading-none">＋</span> Vybrat PDF soubor(y)
-                  <input id="pdfFileInput" type="file" accept=".pdf,application/pdf" multiple class="hidden" />
+                  <span class="text-base leading-none">＋</span> Vybrat PDF nebo .MD soubor(y)
+                  <input id="pdfFileInput" type="file" accept=".pdf,application/pdf,.md,.markdown,text/markdown,text/plain" multiple class="hidden" />
                 </label>
-                <span class="text-[11px] text-slate-500">nebo přetáhněte PDF soubory přímo do tohoto rámečku</span>
+                <span class="text-[11px] text-slate-500">nebo přetáhněte PDF / .md soubory přímo do tohoto rámečku</span>
               </div>
 
               <!-- Progress extrakce -->
@@ -816,6 +816,28 @@
             placeholder="Např. Zplynovací kotel na dřevo 25 kW — návod k obsluze, instalaci a servisu"
             class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blaze-500"
           ></textarea>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-slate-50/80 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="boilerModalFileInput" class="block text-xs font-semibold text-slate-800">
+              📎 Přiložit PDF nebo .MD podklady pro AI Gemini (volitelné)
+            </label>
+            <select id="boilerModalFileVisSelect" class="text-[11px] px-2 py-1 rounded border border-slate-300 bg-white">
+              <option value="public">Veřejné (public)</option>
+              <option value="technician">Jen topenáři</option>
+            </select>
+          </div>
+          <input
+            id="boilerModalFileInput"
+            type="file"
+            accept=".pdf,application/pdf,.md,.markdown,text/markdown,text/plain"
+            multiple
+            class="w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blaze-100 file:text-blaze-700 hover:file:bg-blaze-200 cursor-pointer"
+          />
+          <p class="text-[11px] text-slate-500">
+            Soubory <code>.md</code> (Markdown) poskytují AI Gemini nejpřesnější strukturovaná data pro daný typ kotle.
+          </p>
         </div>
 
         <div class="flex justify-end gap-2 pt-2">
@@ -1348,8 +1370,9 @@
             <div class="rounded-xl border border-slate-200 p-3 bg-slate-50/50 flex flex-wrap items-start justify-between gap-3">
               <div class="min-w-0 space-y-1">
                 <div class="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
-                  <span>📄</span>
+                  <span>${/\.(md|markdown)$/i.test(d.fileName || '') || String(d.id || '').startsWith('md-') ? '📝' : '📄'}</span>
                   <span class="break-words">${escapeHtml(d.title)}</span>
+                  ${/\.(md|markdown)$/i.test(d.fileName || '') || String(d.id || '').startsWith('md-') ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold">MD</span>' : '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-700 font-semibold">PDF</span>'}
                 </div>
                 <div class="text-[11px] text-slate-500">
                   ${d.fileName ? `Soubor: <code>${escapeHtml(d.fileName)}</code> • ` : ''}${pages}${chars} znaků • Aktualizováno: ${escapeHtml(d.updatedAt || '-')}
@@ -1729,19 +1752,20 @@
       });
     }
 
-    // Extrakce textu z PDF v prohlížeči přes PDF.js a uložení do Firestore
-    async function handlePdfFilesUpload(fileList) {
-      const selectedBoiler = state.boilers.find(b => b.id === state.selectedBoilerId);
+    // Extrakce textu z PDF (PDF.js) nebo přímé načtení .md (Markdown) a uložení do Firestore
+    async function handlePdfFilesUpload(fileList, overrideBoiler = null, overrideVisibility = null) {
+      const selectedBoiler = overrideBoiler || state.boilers.find(b => b.id === state.selectedBoilerId);
       if (!selectedBoiler) {
         showNotice('Nejprve prosím vyberte typ kotle nebo příslušenství.', 'error');
         return;
       }
 
-      const files = Array.from(fileList || []).filter(f =>
-        f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')
-      );
+      const isPdfFile = (f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
+      const isMdFile = (f) => /\.(md|markdown)$/i.test(f.name) || f.type === 'text/markdown';
+
+      const files = Array.from(fileList || []).filter(f => isPdfFile(f) || isMdFile(f));
       if (files.length === 0) {
-        showNotice('Vyberte prosím alespoň jeden soubor ve formátu PDF (.pdf).', 'error');
+        showNotice('Vyberte prosím alespoň jeden soubor ve formátu PDF (.pdf) nebo Markdown (.md).', 'error');
         return;
       }
 
@@ -1749,51 +1773,70 @@
       const progressText = document.getElementById('pdfProgressText');
       const progressPct = document.getElementById('pdfProgressPct');
       const progressBar = document.getElementById('pdfProgressBar');
-      const visibility = document.getElementById('pdfVisibilitySelect').value;
+      const visibility = overrideVisibility || document.getElementById('pdfVisibilitySelect').value;
 
       progressBox.classList.remove('hidden');
 
       try {
-        progressText.textContent = 'Načítám PDF.js modul...';
-        progressPct.textContent = '5%';
-        progressBar.style.width = '5%';
+        const needsPdfJs = files.some(isPdfFile);
+        let pdfjsLib = null;
+        if (needsPdfJs) {
+          progressText.textContent = 'Načítám PDF.js modul...';
+          progressPct.textContent = '5%';
+          progressBar.style.width = '5%';
+          pdfjsLib = await loadPdfJs();
+        }
 
-        const pdfjsLib = await loadPdfJs();
         const today = new Date().toISOString().slice(0, 10);
         let savedParts = 0;
 
         for (let fileIdx = 0; fileIdx < files.length; fileIdx++) {
           const file = files[fileIdx];
+          const isMd = isMdFile(file);
           progressText.textContent = `Čtu soubor ${file.name} (${fileIdx + 1}/${files.length})...`;
 
-          const arrayBuffer = await file.arrayBuffer();
-          const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-          const totalPages = pdfDoc.numPages;
-          const pageTexts = [];
+          let fullText = '';
+          let totalPages = 0;
 
-          for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
-            const pct = Math.round(((fileIdx + pageNum / totalPages) / files.length) * 90) + 5;
-            progressText.textContent = `${file.name}: extrahuji stranu ${pageNum} z ${totalPages}...`;
+          if (isMd) {
+            const pct = Math.round(((fileIdx + 0.5) / files.length) * 90) + 5;
+            progressText.textContent = `${file.name}: načítám Markdown (.md)...`;
             progressPct.textContent = `${pct}%`;
             progressBar.style.width = `${pct}%`;
+            fullText = (await file.text()).trim();
+            totalPages = 0;
+          } else {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            totalPages = pdfDoc.numPages;
+            const pageTexts = [];
 
-            const page = await pdfDoc.getPage(pageNum);
-            const textContent = await page.getTextContent();
-            const pageStr = textContent.items
-              .map(item => (typeof item.str === 'string' ? item.str : ''))
-              .join(' ')
-              .replace(/\s+/g, ' ')
-              .trim();
+            for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+              const pct = Math.round(((fileIdx + pageNum / totalPages) / files.length) * 90) + 5;
+              progressText.textContent = `${file.name}: extrahuji stranu ${pageNum} z ${totalPages}...`;
+              progressPct.textContent = `${pct}%`;
+              progressBar.style.width = `${pct}%`;
 
-            if (pageStr) {
-              pageTexts.push(`[Strana ${pageNum}]\n${pageStr}`);
+              const page = await pdfDoc.getPage(pageNum);
+              const textContent = await page.getTextContent();
+              const pageStr = textContent.items
+                .map(item => (typeof item.str === 'string' ? item.str : ''))
+                .join(' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+
+              if (pageStr) {
+                pageTexts.push(`[Strana ${pageNum}]\n${pageStr}`);
+              }
             }
+            fullText = pageTexts.join('\n\n').trim();
           }
 
-          const fullText = pageTexts.join('\n\n').trim();
           if (!fullText) {
             showNotice(
-              `Soubor „${file.name}“ neobsahuje čitelnou textovou vrstvu (pravděpodobně jde o naskenované obrázky bez OCR).`,
+              isMd
+                ? `Soubor „${file.name}“ je prázdný.`
+                : `Soubor „${file.name}“ neobsahuje čitelnou textovou vrstvu (pravděpodobně jde o naskenované obrázky bez OCR).`,
               'error'
             );
             continue;
@@ -1813,11 +1856,12 @@
             }
           }
 
-          const baseName = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+          const baseName = file.name.replace(/\.(pdf|md|markdown)$/i, '').replace(/[_-]+/g, ' ').trim();
+          const idPrefix = isMd ? 'md' : 'pdf';
           const uniqueSuffix = resolution === 'new' && duplicateInfo ? `-${Date.now().toString(36)}` : '';
           const baseDocId = (resolution === 'overwrite' && duplicateInfo)
             ? duplicateInfo.doc.id.replace(/-cast-\d+$/, '')
-            : `pdf-${slugify(selectedBoiler.id)}-${slugify(baseName)}${uniqueSuffix}`.slice(0, 110);
+            : `${idPrefix}-${slugify(selectedBoiler.id)}-${slugify(baseName)}${uniqueSuffix}`.slice(0, 110);
           const category = (selectedBoiler.kind === 'accessory'
             ? `Příslušenství: ${selectedBoiler.name}`
             : `Kotel: ${selectedBoiler.name}`).slice(0, 100);
@@ -2362,12 +2406,20 @@
         }
 
         state.selectedBoilerId = id;
+        const modalFiles = document.getElementById('boilerModalFileInput')?.files;
+        const modalFileVis = document.getElementById('boilerModalFileVisSelect')?.value || 'public';
+        const filesToUpload = modalFiles && modalFiles.length > 0 ? Array.from(modalFiles) : [];
+
         closeAddBoilerModal();
         showNotice(existing
           ? `Změny u „${name}“ (regulátor: ${regulatorType || 'neuveden'}) byly uloženy a propsány do dokumentů.`
-          : `Položka „${name}“ byla vytvořena. Nyní k ní můžete nahrát PDF návody.`
+          : `Položka „${name}“ byla vytvořena. Nyní k ní můžete nahrát PDF nebo .md návody.`
         );
         await loadAllCollections();
+
+        if (filesToUpload.length > 0) {
+          await handlePdfFilesUpload(filesToUpload, boilerPayload, modalFileVis);
+        }
       } catch (err) {
         showNotice(`Chyba při ukládání typu kotle: ${err.message}`, 'error');
       }
