@@ -185,6 +185,15 @@
             <span>Video návody</span>
             <span id="videosCountBadge" class="text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-white text-slate-700 border border-slate-200">0</span>
           </button>
+          <button
+            id="tabSparePartsBtn"
+            type="button"
+            class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200/80 border border-transparent transition flex items-center gap-1.5"
+          >
+            <span>🔩</span>
+            <span>Náhradní díly</span>
+            <span id="sparePartsCountBadge" class="text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-white text-slate-700 border border-slate-200">0</span>
+          </button>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -319,7 +328,83 @@
           <div id="videosGallery" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
         </div>
       </section>
+
+      <!-- Pohled 3: NÁHRADNÍ DÍLY (PDF KATALOGY + VYHLEDÁVÁNÍ PODLE NÁZVU A EVIDENČNÍHO ČÍSLA) -->
+      <section id="sparePartsView" class="hidden flex-1 overflow-y-auto p-4 sm:p-6">
+        <div class="max-w-5xl mx-auto space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <span>🔩</span> Náhradní díly BLAZE HARMONY
+                </h3>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  Vyhledejte náhradní díl podle <strong>názvu</strong> nebo <strong>evidenčního čísla</strong> přímo v PDF katalozích, nebo si otevřete celý PDF katalog.
+                </p>
+              </div>
+              <select
+                id="sparePartsBoilerFilter"
+                class="text-xs px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blaze-500 w-full sm:w-auto"
+              >
+                <option value="">Všechny kotle</option>
+              </select>
+            </div>
+
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none">🔎</span>
+              <input
+                id="sparePartsSearchInput"
+                type="search"
+                placeholder="Hledat díl podle názvu nebo evidenčního čísla (např. ventilátor, těsnění, rošt, 10245)..."
+                class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blaze-500 transition"
+              />
+            </div>
+          </div>
+
+          <!-- Výsledky vyhledávání v PDF podle názvu / evidenčního čísla -->
+          <div id="sparePartsSearchResultsBox" class="hidden bg-white rounded-2xl border border-blaze-200 p-4 sm:p-5 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h4 id="sparePartsSearchResultsTitle" class="text-xs sm:text-sm font-bold text-slate-900">Nalezené díly v PDF</h4>
+              <button id="clearSparePartsSearchBtn" type="button" class="text-xs text-slate-500 hover:text-slate-800 underline">Vymazat hledání</button>
+            </div>
+            <div id="sparePartsSearchResultsList" class="space-y-2"></div>
+          </div>
+
+          <!-- Seznam dostupných PDF katalogů -->
+          <div class="space-y-2.5">
+            <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500 px-1">Dostupné PDF katalogy náhradních dílů</h4>
+            <div id="sparePartsCatalogsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+          </div>
+        </div>
+      </section>
     </main>
+  </div>
+
+  <!-- MODÁLNÍ OKNO: Prohlížeč PDF katalogu náhradních dílů -->
+  <div id="pdfViewerModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl h-[90dvh] flex flex-col overflow-hidden border border-slate-200">
+      <div class="px-4 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="min-w-0 flex items-center gap-2">
+          <span>📄</span>
+          <h3 id="pdfViewerTitle" class="text-xs sm:text-sm font-semibold truncate">Katalog náhradních dílů</h3>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <a id="pdfViewerNewTabLink" href="#" target="_blank" rel="noopener" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-medium transition">
+            ↗ Nová záložka
+          </a>
+          <a id="pdfViewerDownloadLink" href="#" download class="text-xs px-2.5 py-1.5 rounded-lg bg-blaze-600 hover:bg-blaze-700 text-white font-semibold transition">
+            ⬇️ Stáhnout PDF
+          </a>
+          <button id="closePdfViewerBtn" type="button" class="text-slate-300 hover:text-white text-base px-1.5">✕</button>
+        </div>
+      </div>
+      <div class="flex-1 bg-slate-100 relative">
+        <div id="pdfViewerLoading" class="hidden absolute inset-0 flex items-center justify-center bg-white/90 text-xs font-medium text-slate-600 z-10">
+          Načítám PDF katalog z databáze...
+        </div>
+        <iframe id="pdfViewerFrame" class="w-full h-full border-0" title="PDF katalog náhradních dílů"></iframe>
+      </div>
+    </div>
   </div>
 
   <!-- Patička webu (responzivní pro mobil, tablet i PC • spravovaná z administrace přes Firestore settings/footer) -->
@@ -692,6 +777,9 @@
       videos: [],
       videoCategoryFilter: 'Vše',
       videoSearchQuery: '',
+      spareParts: [],
+      sparePartsSearchQuery: '',
+      sparePartsBoilerFilter: '',
       viewerRole: 'customer',
       messages: [],
       model: DEFAULT_MODEL,
@@ -1991,11 +2079,13 @@
         syncFromFirestore({ silent: false });
       });
 
-      // Přepínání záložek Chat / Video návody
+      // Přepínání záložek Chat / Video návody / Náhradní díly
       const chatView = document.getElementById('chatView');
       const videosView = document.getElementById('videosView');
+      const sparePartsView = document.getElementById('sparePartsView');
       const tabChatBtn = document.getElementById('tabChatBtn');
       const tabVideosBtn = document.getElementById('tabVideosBtn');
+      const tabSparePartsBtn = document.getElementById('tabSparePartsBtn');
 
       const activeTabCls = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blaze-600 text-white shadow-sm shadow-blaze-600/20 transition flex items-center gap-1.5';
       const inactiveTabCls = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200/80 border border-transparent transition flex items-center gap-1.5';
@@ -2003,12 +2093,42 @@
       const switchMainTab = (tab) => {
         chatView.classList.toggle('hidden', tab !== 'chat');
         videosView.classList.toggle('hidden', tab !== 'videos');
+        if (sparePartsView) sparePartsView.classList.toggle('hidden', tab !== 'spareParts');
         tabChatBtn.className = tab === 'chat' ? activeTabCls : inactiveTabCls;
         tabVideosBtn.className = tab === 'videos' ? activeTabCls : inactiveTabCls;
+        if (tabSparePartsBtn) tabSparePartsBtn.className = tab === 'spareParts' ? activeTabCls : inactiveTabCls;
       };
 
       tabChatBtn.addEventListener('click', () => switchMainTab('chat'));
       tabVideosBtn.addEventListener('click', () => switchMainTab('videos'));
+      tabSparePartsBtn?.addEventListener('click', () => switchMainTab('spareParts'));
+
+      // Vyhledávání a otevírání PDF v sekci Náhradní díly
+      document.getElementById('sparePartsSearchInput')?.addEventListener('input', (e) => {
+        state.sparePartsSearchQuery = e.target.value || '';
+        renderSparePartsView();
+      });
+      document.getElementById('sparePartsBoilerFilter')?.addEventListener('change', (e) => {
+        state.sparePartsBoilerFilter = e.target.value || '';
+        renderSparePartsView();
+      });
+      document.getElementById('clearSparePartsSearchBtn')?.addEventListener('click', () => {
+        state.sparePartsSearchQuery = '';
+        const inp = document.getElementById('sparePartsSearchInput');
+        if (inp) inp.value = '';
+        renderSparePartsView();
+      });
+      document.getElementById('sparePartsView')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-open-spare-pdf]');
+        if (!btn) return;
+        const partId = btn.getAttribute('data-open-spare-pdf');
+        const pageNum = Number(btn.getAttribute('data-open-spare-page')) || 1;
+        openSparePartPdf(partId, pageNum);
+      });
+      document.getElementById('closePdfViewerBtn')?.addEventListener('click', closePdfViewerModal);
+      document.getElementById('pdfViewerModal')?.addEventListener('click', (e) => {
+        if (e.target.id === 'pdfViewerModal') closePdfViewerModal();
+      });
 
       // Filtrování a přehrávání video návodů
       document.getElementById('videoSearchInput').addEventListener('input', (e) => {
@@ -2266,6 +2386,241 @@
       }).join('');
     }
 
+    const sparePartBlobCache = new Map();
+
+    function stripDiacriticsLower(str) {
+      return String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+    }
+
+    function formatSpareBytes(bytes) {
+      const n = Number(bytes) || 0;
+      if (n < 1024) return `${n} B`;
+      if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
+      return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function highlightSearchTermsHtml(rawLine, queryTokens) {
+      let safe = escapeHtml(rawLine);
+      for (const tok of queryTokens) {
+        if (!tok || tok.length < 2) continue;
+        const escapedTok = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        try {
+          safe = safe.replace(new RegExp(`(${escapedTok})`, 'gi'), '<mark class="bg-amber-200 text-slate-900 rounded px-0.5 font-semibold">$1</mark>');
+        } catch {}
+      }
+      return safe;
+    }
+
+    function searchSparePartsMatches(catalogs, rawQuery) {
+      const tokens = stripDiacriticsLower(rawQuery).split(/\s+/).filter(t => t.length >= 2);
+      if (tokens.length === 0) return [];
+      const rawTokens = String(rawQuery || '').trim().split(/\s+/).filter(t => t.length >= 2);
+      const matches = [];
+
+      for (const sp of catalogs) {
+        const text = String(sp.searchText || '');
+        if (!text) continue;
+        // Rozdělit podle značek [Strana N]
+        const pageRegex = /\[Strana\s+(\d+)\]/g;
+        const pageMarkers = [];
+        let m;
+        while ((m = pageRegex.exec(text)) !== null) {
+          pageMarkers.push({ page: Number(m[1]) || 1, index: m.index + m[0].length });
+        }
+
+        const pages = pageMarkers.length > 0
+          ? pageMarkers.map((pm, idx) => ({
+              page: pm.page,
+              body: text.slice(pm.index, idx + 1 < pageMarkers.length ? pageMarkers[idx + 1].index - 15 : text.length)
+            }))
+          : [{ page: 1, body: text }];
+
+        for (const p of pages) {
+          const lines = p.body.split(/\r?\n/);
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed || trimmed.length < 2) continue;
+            const normLine = stripDiacriticsLower(trimmed);
+            if (tokens.every(tok => normLine.includes(tok))) {
+              matches.push({
+                part: sp,
+                page: p.page,
+                line: trimmed,
+                htmlLine: highlightSearchTermsHtml(trimmed, rawTokens)
+              });
+              if (matches.length >= 45) return matches;
+            }
+          }
+        }
+      }
+      return matches;
+    }
+
+    function renderSparePartsView() {
+      const badge = document.getElementById('sparePartsCountBadge');
+      if (badge) badge.textContent = state.spareParts.length;
+
+      const filterSel = document.getElementById('sparePartsBoilerFilter');
+      if (filterSel) {
+        const prev = state.sparePartsBoilerFilter || '';
+        const boilerNames = new Map();
+        state.spareParts.forEach(sp => {
+          if (sp.boilerId && sp.boilerName) boilerNames.set(sp.boilerId, sp.boilerName);
+        });
+        let optHtml = '<option value="">Všechny kotle</option>';
+        Array.from(boilerNames.entries())
+          .sort((a, b) => a[1].localeCompare(b[1], 'cs'))
+          .forEach(([id, name]) => {
+            optHtml += `<option value="${escapeHtml(id)}">🔥 ${escapeHtml(name)}</option>`;
+          });
+        filterSel.innerHTML = optHtml;
+        if (prev && boilerNames.has(prev)) filterSel.value = prev;
+      }
+
+      const filteredCatalogs = state.sparePartsBoilerFilter
+        ? state.spareParts.filter(sp => sp.boilerId === state.sparePartsBoilerFilter || !sp.boilerId)
+        : state.spareParts;
+
+      // Výsledky fulltext vyhledávání podle názvu nebo evidenčního čísla
+      const resultsBox = document.getElementById('sparePartsSearchResultsBox');
+      const resultsTitle = document.getElementById('sparePartsSearchResultsTitle');
+      const resultsList = document.getElementById('sparePartsSearchResultsList');
+      const q = (state.sparePartsSearchQuery || '').trim();
+
+      if (resultsBox && resultsTitle && resultsList) {
+        if (q.length >= 2) {
+          resultsBox.classList.remove('hidden');
+          const matches = searchSparePartsMatches(filteredCatalogs, q);
+          resultsTitle.textContent = `Nalezené díly pro „${q}“ (${matches.length}${matches.length >= 45 ? '+' : ''})`;
+          if (matches.length === 0) {
+            resultsList.innerHTML = '<p class="text-xs text-slate-500 py-3 text-center">Žádný díl v PDF katalozích neodpovídá zadanému názvu ani evidenčnímu číslu.</p>';
+          } else {
+            resultsList.innerHTML = matches.map(m => `
+              <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 flex flex-wrap items-center justify-between gap-2.5 hover:border-blaze-300 transition">
+                <div class="min-w-0 flex-1 space-y-1">
+                  <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span class="font-bold text-slate-900">${escapeHtml(m.part.title)}</span>
+                    ${m.part.boilerName ? `<span class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">🔥 ${escapeHtml(m.part.boilerName)}</span>` : ''}
+                    <span class="px-2 py-0.5 rounded-full bg-blaze-50 text-blaze-700 border border-blaze-200 font-semibold">Strana ${m.page}</span>
+                  </div>
+                  <div class="text-xs text-slate-700 font-mono break-words leading-relaxed">${m.htmlLine}</div>
+                </div>
+                <button
+                  type="button"
+                  data-open-spare-pdf="${escapeHtml(m.part.id)}"
+                  data-open-spare-page="${m.page}"
+                  class="px-3 py-1.5 rounded-lg bg-blaze-600 hover:bg-blaze-700 text-white text-xs font-semibold shrink-0 shadow-xs transition"
+                >
+                  📄 Otevřít PDF (str. ${m.page})
+                </button>
+              </div>
+            `).join('');
+          }
+        } else {
+          resultsBox.classList.add('hidden');
+        }
+      }
+
+      // Katalogové karty
+      const grid = document.getElementById('sparePartsCatalogsGrid');
+      if (!grid) return;
+
+      if (filteredCatalogs.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500">
+            Zatím zde nejsou žádné nahrané PDF katalogy náhradních dílů. Administrátor je může nahrát v sekci <strong>⚙️ Administrace → 🔩 Náhradní díly</strong>.
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filteredCatalogs.map(sp => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm hover:shadow-md hover:border-blaze-300 transition flex flex-col justify-between gap-3">
+          <div class="space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="w-9 h-9 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 flex items-center justify-center text-lg shrink-0">📄</div>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold">${Number(sp.pageCount) || 0} stran</span>
+            </div>
+            <div>
+              <h5 class="text-sm font-bold text-slate-900 leading-snug break-words">${escapeHtml(sp.title)}</h5>
+              <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-medium">
+                  ${sp.boilerName ? `🔥 ${escapeHtml(sp.boilerName)}` : '🌐 Všechny kotle'}
+                </span>
+                ${sp.fileSizeBytes ? `<span class="text-[11px] text-slate-400">${formatSpareBytes(sp.fileSizeBytes)}</span>` : ''}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            data-open-spare-pdf="${escapeHtml(sp.id)}"
+            data-open-spare-page="1"
+            class="w-full py-2 px-3 rounded-xl bg-blaze-600 hover:bg-blaze-700 text-white text-xs font-bold shadow-xs transition flex items-center justify-center gap-1.5"
+          >
+            <span>📄</span> Otevřít PDF katalog
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function closePdfViewerModal() {
+      const modal = document.getElementById('pdfViewerModal');
+      const frame = document.getElementById('pdfViewerFrame');
+      if (modal) modal.classList.add('hidden');
+      if (frame) frame.src = 'about:blank';
+    }
+
+    async function openSparePartPdf(partId, pageNum = 1) {
+      const sp = state.spareParts.find(x => x.id === partId);
+      if (!sp) return;
+
+      const modal = document.getElementById('pdfViewerModal');
+      const titleEl = document.getElementById('pdfViewerTitle');
+      const frame = document.getElementById('pdfViewerFrame');
+      const loading = document.getElementById('pdfViewerLoading');
+      const newTabLink = document.getElementById('pdfViewerNewTabLink');
+      const dlLink = document.getElementById('pdfViewerDownloadLink');
+
+      if (titleEl) titleEl.textContent = `${sp.title}${pageNum > 1 ? ` — strana ${pageNum}` : ''}`;
+      if (modal) modal.classList.remove('hidden');
+      if (loading) loading.classList.remove('hidden');
+
+      try {
+        let baseUrl = sp.pdfUrl || sparePartBlobCache.get(sp.id) || '';
+        if (!baseUrl) {
+          const chunksSnap = await getDocs(collection(db, 'spare_parts', sp.id, 'chunks'));
+          const b64 = chunksSnap.docs
+            .map(d => d.data())
+            .sort((a, b) => (Number(a.index) || 0) - (Number(b.index) || 0))
+            .map(c => c.data || '')
+            .join('');
+          if (!b64) throw new Error('Soubor PDF nebyl v databázi nalezen.');
+          const binary = atob(b64);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          const blob = new Blob([bytes], { type: 'application/pdf' });
+          baseUrl = URL.createObjectURL(blob);
+          sparePartBlobCache.set(sp.id, baseUrl);
+        }
+
+        const pagedUrl = pageNum > 1 ? `${baseUrl}#page=${pageNum}` : baseUrl;
+        if (frame) frame.src = pagedUrl;
+        if (newTabLink) newTabLink.href = pagedUrl;
+        if (dlLink) {
+          dlLink.href = baseUrl;
+          dlLink.setAttribute('download', sp.fileName || `${sp.title}.pdf`);
+        }
+      } catch (err) {
+        alert(`Nepodařilo se otevřít PDF katalog: ${err.message}`);
+        closePdfViewerModal();
+      } finally {
+        if (loading) loading.classList.add('hidden');
+      }
+    }
+
     async function syncFromFirestore({ silent = false } = {}) {
       const syncText = document.getElementById('firestoreSyncText');
       const syncDot = document.getElementById('firestoreSyncDot');
@@ -2304,15 +2659,29 @@
           : viewerRole === 'technician'
             ? query(collection(db, 'videos'), where('audience', 'in', ['both', 'technician']))
             : query(collection(db, 'videos'), where('audience', 'in', ['both', 'customer']));
+        const sparePartsQuery = viewerRole === 'admin'
+          ? collection(db, 'spare_parts')
+          : viewerRole === 'technician'
+            ? query(collection(db, 'spare_parts'), where('enabled', '==', true))
+            : query(collection(db, 'spare_parts'), where('enabled', '==', true), where('visibility', '==', 'public'));
 
-        const [docsSnap, rulesSnap, videosSnap, boilersSnap, footerSnap, quickPromptsSnap] = await Promise.all([
+        const [docsSnap, rulesSnap, videosSnap, boilersSnap, footerSnap, quickPromptsSnap, sparePartsSnap] = await Promise.all([
           getDocs(docsQuery),
           getDocs(rulesQuery),
           getDocs(videosQuery).catch(() => ({ forEach: () => {} })),
           getDocs(collection(db, 'boilers')).catch(() => ({ forEach: () => {} })),
           getDoc(doc(db, 'settings', 'footer')).catch(() => null),
-          getDocs(collection(db, 'quick_prompts')).catch(() => ({ forEach: () => {} }))
+          getDocs(collection(db, 'quick_prompts')).catch(() => ({ forEach: () => {} })),
+          getDocs(sparePartsQuery).catch(() => ({ forEach: () => {} }))
         ]);
+
+        const loadedSpareParts = [];
+        sparePartsSnap.forEach(snap => {
+          const sp = snap.data();
+          if (sp && sp.title) loadedSpareParts.push(sp);
+        });
+        state.spareParts = loadedSpareParts.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'cs'));
+        renderSparePartsView();
 
         if (footerSnap && footerSnap.exists()) {
           state.footer = footerSnap.data();
@@ -2654,21 +3023,25 @@
       cs: {
         chatInput: 'Zeptejte se na kotle BLAZE HARMONY, regulátory, obsluhu nebo servis...',
         videoSearchInput: 'Hledat video návod...',
+        sparePartsSearchInput: 'Hledat díl podle názvu nebo evidenčního čísla (např. ventilátor, těsnění, rošt, 10245)...',
         wizardApiKeyInput: 'AIzaSy...'
       },
       pl: {
         chatInput: 'Zapytaj o kotły BLAZE HARMONY, sterowniki, obsługę lub serwis...',
         videoSearchInput: 'Szukaj poradnika wideo...',
+        sparePartsSearchInput: 'Szukaj części po nazwie lub numerze katalogowym (np. wentylator, uszczelka, 10245)...',
         wizardApiKeyInput: 'AIzaSy...'
       },
       en: {
         chatInput: 'Ask about BLAZE HARMONY boilers, controllers, operation, or service...',
         videoSearchInput: 'Search video tutorials...',
+        sparePartsSearchInput: 'Search spare part by name or part number (e.g. fan, gasket, grate, 10245)...',
         wizardApiKeyInput: 'AIzaSy...'
       },
       de: {
         chatInput: 'Fragen Sie zu BLAZE HARMONY Kesseln, Reglern, Bedienung oder Service...',
         videoSearchInput: 'Video-Anleitung suchen...',
+        sparePartsSearchInput: 'Ersatzteil nach Name oder Artikelnummer suchen (z. B. Gebläse, Dichtung, 10245)...',
         wizardApiKeyInput: 'AIzaSy...'
       }
     };

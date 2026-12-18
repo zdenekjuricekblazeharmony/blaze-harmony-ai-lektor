@@ -107,6 +107,29 @@ rules_version = '2';
 //   - videoPlatform: string (optional, enum: '' | 'youtube' | 'vimeo') - Optional video hosting platform
 //   - audience: string (optional, enum: 'both' | 'customer' | 'technician') - Optional target audience tier
 //
+// Collection: spare_parts
+// Document ID: {partId}
+// Fields:
+//   - id: string (required, immutable, 1..128 chars, must equal {partId}) - Spare parts catalog identifier
+//   - title: string (required, 1..200 chars) - Spare parts catalog title
+//   - fileName: string (required, 1..255 chars) - Source PDF file name
+//   - pageCount: int (required, 0..5000) - Source PDF page count
+//   - fileSizeBytes: int (required, 0..25000000) - Source PDF size in bytes
+//   - chunkCount: int (required, 0..40) - Number of base64 PDF chunks in chunks subcollection
+//   - searchText: string (required, 0..450000 chars) - Extracted searchable text content
+//   - visibility: string (required, enum: 'public' | 'technician') - Access visibility tier
+//   - enabled: bool (required) - Whether catalog is active and visible to viewers
+//   - updatedAt: string (required, 1..30 chars) - Last update date/time string
+//   - boilerId: string (optional, 0..128 chars) - Linked boiler/accessory identifier
+//   - boilerName: string (optional, 0..200 chars) - Linked boiler/accessory display name
+//   - pdfUrl: string (optional, 0..1000 chars, '' or starts with https:// or http://) - Optional external PDF URL
+//
+// Subcollection: spare_parts/{partId}/chunks
+// Document ID: {chunkId}
+// Fields:
+//   - index: int (required, 0..40) - Zero-based chunk sequence index
+//   - data: string (required, 1..700000 chars) - Base64-encoded PDF slice
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -140,6 +163,13 @@ service cloud.firestore {
       return isAuthenticated() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['technician', 'admin'];
+    }
+
+    // Check if the parent spare_parts/{partId} document exists, is enabled, and satisfies viewer visibility
+    function canReadSparePartParent(partId) {
+      return exists(/databases/$(database)/documents/spare_parts/$(partId)) &&
+        get(/databases/$(database)/documents/spare_parts/$(partId)).data.enabled == true &&
+        (get(/databases/$(database)/documents/spare_parts/$(partId)).data.visibility == 'public' || isTechnician());
     }
 
     // Validate required fields exist
@@ -334,6 +364,51 @@ service cloud.firestore {
         (!('audience' in data) || (data.audience is string && data.audience in ['both', 'customer', 'technician']));
     }
 
+    function isValidSparePart(data, partId) {
+      return hasRequiredFields(data, [
+          'id', 'title', 'fileName', 'pageCount', 'fileSizeBytes',
+          'chunkCount', 'searchText', 'visibility', 'enabled', 'updatedAt'
+        ]) &&
+        hasOnlyAllowedFields(data, [
+          'id', 'title', 'boilerId', 'boilerName', 'fileName', 'pageCount',
+          'fileSizeBytes', 'chunkCount', 'pdfUrl', 'searchText',
+          'visibility', 'enabled', 'updatedAt'
+        ]) &&
+        validStringLength(data.id, 1, 128) &&
+        data.id == partId &&
+        validStringLength(data.title, 1, 200) &&
+        validStringLength(data.fileName, 1, 255) &&
+        data.pageCount is int &&
+        data.pageCount >= 0 &&
+        data.pageCount <= 5000 &&
+        data.fileSizeBytes is int &&
+        data.fileSizeBytes >= 0 &&
+        data.fileSizeBytes <= 25000000 &&
+        data.chunkCount is int &&
+        data.chunkCount >= 0 &&
+        data.chunkCount <= 40 &&
+        validStringLength(data.searchText, 0, 450000) &&
+        data.visibility is string &&
+        data.visibility in ['public', 'technician'] &&
+        data.enabled is bool &&
+        validStringLength(data.updatedAt, 1, 30) &&
+        isValidOptionalString(data, 'boilerId', 0, 128) &&
+        isValidOptionalString(data, 'boilerName', 0, 200) &&
+        (!('pdfUrl' in data) || (
+          validStringLength(data.pdfUrl, 0, 1000) &&
+          (data.pdfUrl == '' || data.pdfUrl.matches('^https://.+') || data.pdfUrl.matches('^http://.+'))
+        ));
+    }
+
+    function isValidSparePartChunk(data) {
+      return hasRequiredFields(data, ['index', 'data']) &&
+        hasOnlyAllowedFields(data, ['index', 'data']) &&
+        data.index is int &&
+        data.index >= 0 &&
+        data.index <= 40 &&
+        validStringLength(data.data, 1, 700000);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -443,6 +518,35 @@ service cloud.firestore {
         isValidQuickPrompt(request.resource.data) &&
         areImmutableFieldsUnchanged(['id', 'createdAt']);
       allow delete: if isAdmin();
+    }
+
+    // Spare parts PDF catalogs and searchable text
+    match /spare_parts/{partId} {
+      // Admins can read all catalogs; viewers can read enabled catalogs matching their visibility tier
+      // (unauthenticated/customer queries must filter enabled == true && visibility == 'public';
+      // technicians must filter enabled == true).
+      allow read: if isAdmin() || (
+        resource.data.enabled == true &&
+        (resource.data.visibility == 'public' || isTechnician())
+      );
+
+      // Only admins can create, update, or delete spare parts catalogs
+      allow create: if isAdmin() && isValidSparePart(request.resource.data, partId);
+      allow update: if isAdmin() &&
+        isValidSparePart(request.resource.data, partId) &&
+        areImmutableFieldsUnchanged(['id']);
+      allow delete: if isAdmin();
+
+      // Base64 PDF slices for direct web viewing/downloading
+      match /chunks/{chunkId} {
+        // Admins can read all chunks; viewers can read chunks only when the parent spare_parts/{partId}
+        // exists, is enabled, and satisfies the same visibility check.
+        allow read: if isAdmin() || canReadSparePartParent(partId);
+
+        // Only admins can create, update, or delete PDF chunks
+        allow create, update: if isAdmin() && isValidSparePartChunk(request.resource.data);
+        allow delete: if isAdmin();
+      }
     }
 
     // Explicit deny-by-default catch-all for any other collection or subcollection
