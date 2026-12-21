@@ -119,6 +119,10 @@
           <svg viewBox="0 0 24 16" class="w-4 h-3 rounded-[2px] shrink-0" aria-hidden="true"><rect width="24" height="5.33" fill="#000000"/><rect y="5.33" width="24" height="5.34" fill="#DD0000"/><rect y="10.67" width="24" height="5.33" fill="#FFCE00"/></svg>
           <span>DE</span>
         </button>
+        <button type="button" data-lang-btn="it" class="lang-btn px-1.5 py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white inline-flex items-center gap-1" title="Italiano">
+          <svg viewBox="0 0 24 16" class="w-4 h-3 rounded-[2px] shrink-0" aria-hidden="true"><rect width="8" height="16" fill="#009246"/><rect x="8" width="8" height="16" fill="#FFFFFF"/><rect x="16" width="8" height="16" fill="#CE2B37"/></svg>
+          <span>IT</span>
+        </button>
       </div>
     </div>
 
@@ -140,6 +144,10 @@
         <button type="button" data-lang-btn="de" class="lang-btn px-2 py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white inline-flex items-center gap-1" title="Deutsch">
           <svg viewBox="0 0 24 16" class="w-4 h-3 rounded-[2px] shrink-0" aria-hidden="true"><rect width="24" height="5.33" fill="#000000"/><rect y="5.33" width="24" height="5.34" fill="#DD0000"/><rect y="10.67" width="24" height="5.33" fill="#FFCE00"/></svg>
           <span>DE</span>
+        </button>
+        <button type="button" data-lang-btn="it" class="lang-btn px-2 py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white inline-flex items-center gap-1" title="Italiano">
+          <svg viewBox="0 0 24 16" class="w-4 h-3 rounded-[2px] shrink-0" aria-hidden="true"><rect width="8" height="16" fill="#009246"/><rect x="8" width="8" height="16" fill="#FFFFFF"/><rect x="16" width="8" height="16" fill="#CE2B37"/></svg>
+          <span>IT</span>
         </button>
       </div>
 
@@ -1209,7 +1217,7 @@
       'jsou', 'jsem', 'jsme', 'jste', 'byl', 'byla', 'bylo', 'bude', 'neni', 'nebo', 'ale',
       'take', 'taky', 'jen', 'jako', 'jeste', 'ktery', 'ktera', 'ktere', 'tento', 'tato', 'toto',
       'mam', 'mame', 'mate', 'muze', 'muzu', 'chci', 'prosim', 'dobry', 'den', 'ahoj', 'dekuji',
-      'kotel', 'kotle', 'kotli', 'kotlu', 'blaze', 'harmony', 'the', 'and', 'for', 'with', 'der', 'die', 'das', 'und', 'jakie', 'czy'
+      'kotel', 'kotle', 'kotli', 'kotlu', 'blaze', 'harmony', 'the', 'and', 'for', 'with', 'der', 'die', 'das', 'und', 'jakie', 'czy', 'come', 'dove', 'quando', 'perche', 'cosa', 'con', 'della', 'delle', 'nella', 'caldaia'
     ]);
 
     function analyzeSpecialistQuery(conversationMessages) {
@@ -1491,7 +1499,7 @@
       const queryAnalysis = analyzeSpecialistQuery(conversationMessages);
       const retrieval = retrieveSpecialistEvidence(queryAnalysis, docGroups);
 
-      const langNames = { cs: 'česky', pl: 'polsky (po polsku)', en: 'anglicky (in English)', de: 'německy (auf Deutsch)' };
+      const langNames = { cs: 'česky', pl: 'polsky (po polsku)', en: 'anglicky (in English)', de: 'německy (auf Deutsch)', it: 'italsky (in italiano)' };
       const activeLang = localStorage.getItem('bh_lektor_lang_v1') || 'cs';
       const replyLangInstruction = langNames[activeLang] || 'česky';
       const activeRegName = linkedRegulator ? linkedRegulator.name : (selected?.regulatorType || '');
@@ -3203,7 +3211,8 @@
       cs: 'cs-CZ',
       pl: 'pl-PL',
       en: 'en-US',
-      de: 'de-DE'
+      de: 'de-DE',
+      it: 'it-IT'
     };
 
     let voiceRecognition = null;
@@ -3351,7 +3360,7 @@
     // =========================================================================
     // 12. JAZYKOVÉ VERZE (GOOGLE PŘEKLADAČ: CS / PL / EN / DE + PLACEHOLDERY)
     // =========================================================================
-    const SUPPORTED_LANGS = ['cs', 'pl', 'en', 'de'];
+    const SUPPORTED_LANGS = ['cs', 'pl', 'en', 'de', 'it'];
 
     const PLACEHOLDER_I18N = {
       cs: {
@@ -3377,6 +3386,12 @@
         videoSearchInput: 'Video-Anleitung suchen...',
         sparePartsSearchInput: 'Ersatzteil nach Name oder Artikelnummer suchen (z. B. Gebläse, Dichtung, 10245)...',
         wizardApiKeyInput: 'AIzaSy...'
+      },
+      it: {
+        chatInput: 'Chiedi informazioni su caldaie BLAZE HARMONY, centraline, uso o assistenza...',
+        videoSearchInput: 'Cerca video tutorial...',
+        sparePartsSearchInput: 'Cerca ricambio per nome o codice articolo (es. ventilatore, guarnizione, 10245)...',
+        wizardApiKeyInput: 'AIzaSy...'
       }
     };
 
@@ -3389,7 +3404,7 @@
     }
 
     function getActiveLanguage() {
-      const m = document.cookie.match(/(?:^|;\s*)googtrans=\/cs\/(cs|pl|en|de)/);
+      const m = document.cookie.match(/(?:^|;\s*)googtrans=\/cs\/(cs|pl|en|de|it)/);
       if (m && m[1]) return m[1];
       const saved = localStorage.getItem('bh_lektor_lang_v1');
       return SUPPORTED_LANGS.includes(saved) ? saved : 'cs';
@@ -3473,7 +3488,7 @@
       new window.google.translate.TranslateElement(
         {
           pageLanguage: 'cs',
-          includedLanguages: 'cs,pl,en,de',
+          includedLanguages: 'cs,pl,en,de,it',
           autoDisplay: false
         },
         'google_translate_element'

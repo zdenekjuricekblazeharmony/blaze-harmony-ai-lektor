@@ -84,6 +84,10 @@
           <svg viewBox="0 0 24 16" class="w-4 h-3 rounded-[2px] shrink-0" aria-hidden="true"><rect width="24" height="5.33" fill="#000000"/><rect y="5.33" width="24" height="5.34" fill="#DD0000"/><rect y="10.67" width="24" height="5.33" fill="#FFCE00"/></svg>
           <span>DE</span>
         </button>
+        <button type="button" data-lang-btn="it" class="lang-btn px-1.5 py-1 rounded text-[11px] font-semibold text-slate-300 inline-flex items-center gap-1" title="Italiano">
+          <svg viewBox="0 0 24 16" class="w-4 h-3 rounded-[2px] shrink-0" aria-hidden="true"><rect width="8" height="16" fill="#009246"/><rect x="8" width="8" height="16" fill="#FFFFFF"/><rect x="16" width="8" height="16" fill="#CE2B37"/></svg>
+          <span>IT</span>
+        </button>
       </div>
     </div>
 
@@ -104,6 +108,10 @@
         <button type="button" data-lang-btn="de" class="lang-btn px-2 py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white inline-flex items-center gap-1.5" title="Deutsch">
           <svg viewBox="0 0 24 16" class="w-5 h-3.5 rounded-[2px] shrink-0" aria-hidden="true"><rect width="24" height="5.33" fill="#000000"/><rect y="5.33" width="24" height="5.34" fill="#DD0000"/><rect y="10.67" width="24" height="5.33" fill="#FFCE00"/></svg>
           <span>DE</span>
+        </button>
+        <button type="button" data-lang-btn="it" class="lang-btn px-2 py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white inline-flex items-center gap-1.5" title="Italiano">
+          <svg viewBox="0 0 24 16" class="w-5 h-3.5 rounded-[2px] shrink-0" aria-hidden="true"><rect width="8" height="16" fill="#009246"/><rect x="8" width="8" height="16" fill="#FFFFFF"/><rect x="16" width="8" height="16" fill="#CE2B37"/></svg>
+          <span>IT</span>
         </button>
       </div>
       <a href="./index.html" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 transition">
@@ -3800,11 +3808,11 @@
       verifyAdminStatus(user);
     });
 
-    // Jazykový přepínač (Google Překladač: CS / PL / EN / DE)
-    const SUPPORTED_LANGS = ['cs', 'pl', 'en', 'de'];
+    // Jazykový přepínač (Google Překladač: CS / PL / EN / DE / IT)
+    const SUPPORTED_LANGS = ['cs', 'pl', 'en', 'de', 'it'];
 
     function getActiveLanguage() {
-      const m = document.cookie.match(/(?:^|;\s*)googtrans=\/cs\/(cs|pl|en|de)/);
+      const m = document.cookie.match(/(?:^|;\s*)googtrans=\/cs\/(cs|pl|en|de|it)/);
       if (m && m[1]) return m[1];
       const saved = localStorage.getItem('bh_lektor_lang_v1');
       return SUPPORTED_LANGS.includes(saved) ? saved : 'cs';
@@ -3886,7 +3894,7 @@
       new window.google.translate.TranslateElement(
         {
           pageLanguage: 'cs',
-          includedLanguages: 'cs,pl,en,de',
+          includedLanguages: 'cs,pl,en,de,it',
           autoDisplay: false
         },
         'google_translate_element'
