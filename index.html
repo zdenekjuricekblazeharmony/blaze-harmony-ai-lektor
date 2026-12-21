@@ -872,10 +872,24 @@
         return placeholder;
       });
 
-      let formatted = escaped
+      const lines = escaped.split('\n').map(line => {
+        if (/^###\s+(.+)$/.test(line)) {
+          return line.replace(/^###\s+(.+)$/, '<div class="font-bold text-slate-900 mt-2.5 mb-1 text-[13px]">$1</div>');
+        }
+        if (/^##\s+(.+)$/.test(line)) {
+          return line.replace(/^##\s+(.+)$/, '<div class="font-bold text-slate-900 mt-3 mb-1 text-sm border-b border-slate-100 pb-0.5">$1</div>');
+        }
+        if (/^&gt;\s+(.+)$/.test(line)) {
+          return line.replace(/^&gt;\s+(.+)$/, '<div class="border-l-2 border-blaze-400 pl-2.5 py-0.5 my-1 text-slate-600 italic bg-blaze-50/40 rounded-r">$1</div>');
+        }
+        return line;
+      });
+
+      let formatted = lines.join('\n')
         .replace(/`([^`\n]+)`/g, '<code>$1</code>')
         .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
-        .replace(/\n/g, '<br>');
+        .replace(/\n/g, '<br>')
+        .replace(/(<\/div>)<br>/g, '$1');
 
       codeBlocks.forEach((block, idx) => {
         formatted = formatted.replace(`__CODE_BLOCK_${idx}__`, block);
@@ -1188,43 +1202,342 @@
     }
 
     // =========================================================================
-    // 5. SYSTÉMOVÝ PROMPT A KONTEXTOVÉ OKNO (buildSystemPrompt)
+    // 5. BLAZE HARMONY SPECIALIST ENGINE (HYBRIDNÍ RAG + NOTEBOOKLM LOGIKA)
     // =========================================================================
-    function buildSystemPrompt() {
+    const SPECIALIST_STOPWORDS = new Set([
+      'jak', 'kde', 'kdy', 'kdo', 'proc', 'co', 'pro', 'pri', 'pod', 'nad', 'bez', 'pres',
+      'jsou', 'jsem', 'jsme', 'jste', 'byl', 'byla', 'bylo', 'bude', 'neni', 'nebo', 'ale',
+      'take', 'taky', 'jen', 'jako', 'jeste', 'ktery', 'ktera', 'ktere', 'tento', 'tato', 'toto',
+      'mam', 'mame', 'mate', 'muze', 'muzu', 'chci', 'prosim', 'dobry', 'den', 'ahoj', 'dekuji',
+      'kotel', 'kotle', 'kotli', 'kotlu', 'blaze', 'harmony', 'the', 'and', 'for', 'with', 'der', 'die', 'das', 'und', 'jakie', 'czy'
+    ]);
+
+    function analyzeSpecialistQuery(conversationMessages) {
+      const userMsgs = (conversationMessages || [])
+        .filter(m => m && m.role === 'user' && !m.isSystemNotice && m.text)
+        .slice(-2);
+      const latestText = userMsgs.length > 0 ? userMsgs[userMsgs.length - 1].text : '';
+      const combinedText = userMsgs.map(m => m.text).join(' ');
+      const normLatest = stripDiacriticsLower(latestText);
+      const normCombined = stripDiacriticsLower(combinedText);
+
+      // Extrakce přesných chybových kódů, typů a evidenčních čísel (např. E01, Err4, 10245, BH-25, ecoMAX860)
+      const rawCodes = combinedText.match(/\b(?:[a-zA-Z]{1,5}[-_/]?\d{1,6}[a-zA-Z]?|\d{4,8})\b/g) || [];
+      const codes = Array.from(new Set(rawCodes.map(c => stripDiacriticsLower(c)).filter(c => c.length >= 2)));
+
+      // Extrakce klíčových slov (bez stop slov)
+      const allWords = normCombined
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim()
+        .split(/\s+/)
+        .filter(w => w.length >= 3 && !SPECIALIST_STOPWORDS.has(w));
+      const tokens = Array.from(new Set(allWords));
+
+      // Bigramy z posledního dotazu pro přesnou shodu frází (např. "tah komina", "lambda sonda", "ochrana zpatecky")
+      const latestWords = normLatest.replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/).filter(w => w.length >= 2);
+      const bigrams = [];
+      for (let i = 0; i < latestWords.length - 1; i++) {
+        bigrams.push(`${latestWords[i]} ${latestWords[i + 1]}`);
+      }
+
+      // Klasifikace záměru dotazu
+      const intents = [];
+      if (/chyb|alarm|poruch|blik|nejde|netop|zhasin|pretop|nestart|vypad|err|\be\d{1,3}\b/.test(normCombined)) {
+        intents.push('error_diagnosis');
+      }
+      if (/regulat|menu|parametr|ekviterm|cidl|teplot|krivk|pid|cerpadl|smesovac|akumulac|ecomax|plum|displej|nastav/.test(normCombined)) {
+        intents.push('regulator_config');
+      }
+      if (/spalov|lambda|tah|komin|dehet|kour|ventilator|klapk|sekundar|primar|horak|pelet|drev|vlhkost|vykon/.test(normCombined)) {
+        intents.push('combustion_service');
+      }
+      if (/nahradn|dil|evidenc|objedna|tesnen|rost|trysk|zapalovac|sklo|snek|motor|lozisk|kod dil|katalog/.test(normCombined)) {
+        intents.push('spare_parts');
+      }
+      if (/zapojen|schema|hydraul|laddomat|zpateck|trojcest|svorkovnic|elektr|pojistn|montaz|instalac/.test(normCombined)) {
+        intents.push('installation_hydraulics');
+      }
+      if (/cist|udrzb|popel|zatap|sezon|reviz/.test(normCombined)) {
+        intents.push('maintenance');
+      }
+      if (intents.length === 0) intents.push('general_support');
+
+      // Automatické rozpoznání technické hloubky (topenář vs. koncový zákazník)
+      const isTechVocab = /servisni menu|svorkovnic|laddomat|ekviterm|pt1000|ntc|ohm|rele|pid|pasmo|o2|spalinov|hydraulick|smesovac|schema zapojeni|kalibrac|tovarni/.test(normCombined);
+      const audienceMode = (state.viewerRole === 'technician' || state.viewerRole === 'admin' || isTechVocab)
+        ? 'technician'
+        : 'customer';
+
+      return { latestText, combinedText, tokens, codes, bigrams, intents, audienceMode };
+    }
+
+    function splitDocIntoPagePassages(docItem, tier, tierWeight) {
+      const text = String(docItem.content || docItem.searchText || '').trim();
+      if (!text) return [];
+
+      const passages = [];
+      const CHUNK_SIZE = 1450;
+      const OVERLAP = 220;
+
+      // Rozdělit podle značek [Strana N], pokud existují
+      const pageRegex = /\[Strana\s+(\d+)\]/g;
+      const markers = [];
+      let m;
+      while ((m = pageRegex.exec(text)) !== null) {
+        markers.push({ page: Number(m[1]) || 1, start: m.index, bodyStart: m.index + m[0].length });
+      }
+
+      const blocks = markers.length > 0
+        ? markers.map((mk, idx) => ({
+            page: mk.page,
+            text: text.slice(mk.bodyStart, idx + 1 < markers.length ? markers[idx + 1].start : text.length).trim()
+          }))
+        : [{ page: null, text }];
+
+      for (const blk of blocks) {
+        if (!blk.text) continue;
+        if (blk.text.length <= CHUNK_SIZE) {
+          passages.push({
+            docId: docItem.id,
+            title: docItem.title || docItem.id,
+            category: docItem.category || 'Manuál',
+            tier,
+            tierWeight,
+            page: blk.page,
+            text: blk.text,
+            normText: stripDiacriticsLower(blk.text)
+          });
+        } else {
+          for (let off = 0; off < blk.text.length; off += (CHUNK_SIZE - OVERLAP)) {
+            const slice = blk.text.slice(off, off + CHUNK_SIZE).trim();
+            if (slice.length < 40) continue;
+            passages.push({
+              docId: docItem.id,
+              title: docItem.title || docItem.id,
+              category: docItem.category || 'Manuál',
+              tier,
+              tierWeight,
+              page: blk.page,
+              text: slice,
+              normText: stripDiacriticsLower(slice)
+            });
+            if (off + CHUNK_SIZE >= blk.text.length) break;
+          }
+        }
+      }
+      return passages;
+    }
+
+    function retrieveSpecialistEvidence(queryAnalysis, docGroups) {
+      const { selected, serviceDocs, primaryDocs, regulatorDocs, generalDocs } = docGroups;
+      const allPassages = [];
+
+      // 1. Servisní praxe (nejvyšší váha)
+      for (const d of serviceDocs) {
+        allPassages.push(...splitDocIntoPagePassages(d, 'service', 1.9));
+      }
+      // 2. Primární návody vybraného kotle/hořáku
+      for (const d of primaryDocs) {
+        allPassages.push(...splitDocIntoPagePassages(d, 'primary', selected ? 1.55 : 1.15));
+      }
+      // 3. Návody přiřazeného regulátoru
+      for (const d of regulatorDocs) {
+        allPassages.push(...splitDocIntoPagePassages(d, 'regulator', 1.5));
+      }
+      // 4. Obecné / doplňkové dokumenty
+      for (const d of generalDocs) {
+        allPassages.push(...splitDocIntoPagePassages(d, 'general', 1.0));
+      }
+      // 5. Katalogy náhradních dílů (pro vybraný kotel nebo obecné)
+      const spareWeight = (queryAnalysis.intents.includes('spare_parts') || queryAnalysis.codes.length > 0) ? 1.75 : 0.85;
+      const relevantSpareParts = (state.spareParts || []).filter(sp =>
+        sp && sp.searchText && (!selected || !sp.boilerId || sp.boilerId === selected.id)
+      );
+      for (const sp of relevantSpareParts) {
+        allPassages.push(...splitDocIntoPagePassages(
+          { id: sp.id, title: sp.title, category: 'Katalog náhradních dílů', content: sp.searchText },
+          'spare_part',
+          spareWeight
+        ));
+      }
+
+      if (allPassages.length === 0) {
+        return { selectedPassages: [], citations: [], totalPassagesScanned: 0 };
+      }
+
+      // Výpočet IDF pro BM25-like skórování
+      const N = allPassages.length;
+      const df = new Map();
+      const queryStems = queryAnalysis.tokens.map(t => t.length >= 5 ? t.slice(0, Math.min(t.length - 1, 7)) : t);
+      const uniqueStems = Array.from(new Set(queryStems));
+
+      for (const stem of uniqueStems) {
+        let count = 0;
+        for (const p of allPassages) {
+          if (p.normText.includes(stem)) count++;
+        }
+        df.set(stem, count);
+      }
+
+      // Oborové bodování každého úseku
+      const avgLen = allPassages.reduce((acc, p) => acc + p.normText.length, 0) / Math.max(N, 1);
+      for (const p of allPassages) {
+        let rawScore = 0;
+        const normTitle = stripDiacriticsLower(p.title);
+
+        // Přesná shoda chybových kódů a evidenčních čísel (obrovský bonus)
+        for (const code of queryAnalysis.codes) {
+          if (p.normText.includes(code)) rawScore += 14;
+          if (normTitle.includes(code)) rawScore += 6;
+        }
+
+        // Shoda frází (bigramů)
+        for (const bg of queryAnalysis.bigrams) {
+          if (p.normText.includes(bg)) rawScore += 4.5;
+        }
+
+        // BM25-like TF-IDF skóre s českou aproximací kořenů slov
+        const lenNorm = 0.75 + 0.25 * (p.normText.length / Math.max(avgLen, 1));
+        for (const stem of uniqueStems) {
+          const docFreq = df.get(stem) || 0;
+          if (docFreq === 0) continue;
+          const idf = Math.log(1 + (N - docFreq + 0.5) / (docFreq + 0.5));
+          let tf = 0;
+          let pos = p.normText.indexOf(stem);
+          while (pos !== -1 && tf < 6) {
+            tf++;
+            pos = p.normText.indexOf(stem, pos + stem.length);
+          }
+          if (tf > 0) {
+            const bm25Term = (idf * (tf * 2.2)) / (tf + 1.2 * lenNorm);
+            rawScore += bm25Term;
+          }
+          if (normTitle.includes(stem)) rawScore += idf * 1.2;
+        }
+
+        // Bonus pro regulátorové návody při dotazu na nastavení regulátoru
+        let intentBoost = 1.0;
+        if (p.tier === 'regulator' && queryAnalysis.intents.includes('regulator_config')) intentBoost = 1.3;
+        if (p.tier === 'service' && (queryAnalysis.intents.includes('error_diagnosis') || queryAnalysis.intents.includes('combustion_service'))) intentBoost = 1.25;
+
+        p.score = rawScore * p.tierWeight * intentBoost;
+      }
+
+      // Seřadit podle skóre a vybrat nejrelevantnější úseky bez šumu (do 78 000 znaků)
+      const ranked = [...allPassages].sort((a, b) => b.score - a.score);
+      const MAX_RAG_CHARS = 78000;
+      const selectedPassages = [];
+      let usedChars = 0;
+
+      // Vždy zajistit alespoň top 4 servisní úseky (pokud mají skóre > 0 nebo je celá servisní praxe krátká)
+      const topService = ranked.filter(p => p.tier === 'service' && (p.score > 0 || serviceDocs.length <= 2)).slice(0, 5);
+      const pickedSet = new Set();
+      for (const p of topService) {
+        if (usedChars + p.text.length <= MAX_RAG_CHARS) {
+          selectedPassages.push(p);
+          pickedSet.add(p);
+          usedChars += p.text.length;
+        }
+      }
+
+      // Přidat nejlepší úseky napříč všemi zdroji
+      for (const p of ranked) {
+        if (pickedSet.has(p)) continue;
+        if (p.score <= 0 && selectedPassages.length >= 12) break;
+        if (usedChars + p.text.length > MAX_RAG_CHARS) continue;
+        selectedPassages.push(p);
+        pickedSet.add(p);
+        usedChars += p.text.length;
+        if (selectedPassages.length >= 45) break;
+      }
+
+      // Sestavit přehled citovaných zdrojů pro NotebookLM odznaky pod odpovědí
+      const citationMap = new Map();
+      for (const p of selectedPassages) {
+        if (p.score <= 0 && p.tier !== 'service') continue;
+        const key = `${p.tier}:${p.docId}`;
+        if (!citationMap.has(key)) {
+          const icon = p.tier === 'service'
+            ? '🛠️'
+            : p.tier === 'regulator'
+              ? '🎛️'
+              : p.tier === 'spare_part'
+                ? '🔩'
+                : '📄';
+          citationMap.set(key, { icon, title: p.title, tier: p.tier, pages: new Set(), topScore: p.score });
+        }
+        const entry = citationMap.get(key);
+        if (p.page) entry.pages.add(p.page);
+        if (p.score > entry.topScore) entry.topScore = p.score;
+      }
+
+      const citations = Array.from(citationMap.values())
+        .sort((a, b) => b.topScore - a.topScore)
+        .slice(0, 5)
+        .map(c => ({
+          icon: c.icon,
+          title: c.title,
+          tier: c.tier,
+          pages: Array.from(c.pages).sort((a, b) => a - b).slice(0, 5)
+        }));
+
+      return { selectedPassages, citations, totalPassagesScanned: N };
+    }
+
+    function buildSystemPrompt(conversationMessages = []) {
       const sections = [];
-      const { selected, linkedRegulator, serviceDocs, primaryDocs, regulatorDocs, generalDocs } = getTargetedDocsForSelectedBoiler();
+      const docGroups = getTargetedDocsForSelectedBoiler();
+      const { selected, linkedRegulator, serviceDocs, primaryDocs, regulatorDocs, generalDocs } = docGroups;
+      const queryAnalysis = analyzeSpecialistQuery(conversationMessages);
+      const retrieval = retrieveSpecialistEvidence(queryAnalysis, docGroups);
 
       const langNames = { cs: 'česky', pl: 'polsky (po polsku)', en: 'anglicky (in English)', de: 'německy (auf Deutsch)' };
       const activeLang = localStorage.getItem('bh_lektor_lang_v1') || 'cs';
       const replyLangInstruction = langNames[activeLang] || 'česky';
+      const activeRegName = linkedRegulator ? linkedRegulator.name : (selected?.regulatorType || '');
+
+      const audienceInstruction = queryAnalysis.audienceMode === 'technician'
+        ? 'ÚROVEŇ TAZATELE: TOPENÁŘ / SERVISNÍ TECHNIK — odpovídej precizně, odborně a konkrétně: uváděj přesné názvy parametrů v menu, hodnoty (°C, Pa, % O₂, kW, čidla), hydraulické a elektrické souvislosti, chybové kódy a evidenční čísla dílů.'
+        : 'ÚROVEŇ TAZATELE: ZÁKAZNÍK / OBSLUHA KOTLE — vysvětluj srozumitelně, klidně a krok za krokem bez zbytečného žargonu. Vždy zdůrazni bezpečnost: nikdy neposílej zákazníka do elektroinstalace pod napětím ani k neautorizovaným servisním zásahům; u složitých závad jasně doporuč kontaktovat autorizovaný servis BLAZE HARMONY.';
 
       sections.push(
-        'Jsi odborný technický lektor a servisní specialista pro kotle na biomasu značky BLAZE HARMONY (řady COMFORT, GREEN, GREEN COMBI, LAMBDA).',
-        `Komunikuj ${replyLangInstruction}, věcně, přesně a srozumitelně pro topenáře i koncové zákazníky.`,
-        'Odpovědi opírej především o poskytnuté technické podklady a naučená pravidla. Pokud určitý konkrétní parametr (např. přesný chybový kód nebo rozměr pro konkrétní výkon) v aktivních dokumentech chybí, jasně na to upozorni — nikdy si technické hodnoty nevymýšlej.'
+        '=== ROLE A EXPERTSKÝ PROTOKOL (BLAZE HARMONY SPECIALIST • STYL GEMINI LM / NOTEBOOKLM) ===',
+        'Jsi špičkový senior technický specialista, konstruktér a servisní lektor pro kotle na biomasu, hořáky a regulátory značky BLAZE HARMONY (řady COMFORT, GREEN, GREEN COMBI, LAMBDA, PRACTIK a související regulátory).',
+        `JAZYK ODPOVĚDI: Odpovídej VÝHRADNĚ ${replyLangInstruction}.`,
+        audienceInstruction,
+        '',
+        'ALGORITMUS UVAŽOVÁNÍ (POSTUPUJ VŽDY V TOMTO POŘADÍ):',
+        '1. ZDROJOVÁ PŘESNOST (ZERO HALLUCINATION): Odpověď stavěj výhradně na dodaných pravidlech, servisní praxi a vyhledaných úsecích dokumentace níže. NIKDY si nevymýšlej konkrétní chybové kódy, evidenční čísla dílů, teplotní limity, rozměry ani položky menu. Pokud určitý údaj v podkladech chybí, otevřeně to uveď.',
+        '2. PRIORITA SERVISNÍ PRAXE: Pokud níže existují úseky označené [SERVISNÍ PRAXE], ber je s VYSOKOU PRIORITOU vedle oficiálních manuálů — obsahují ověřené příčiny a řešení z reálných výjezdů techniků BLAZE HARMONY.',
+        '3. STRUKTURA ODPOVĚDI (PREHLEDNÁ JAKO NOTEBOOKLM):',
+        '   - **🎯 Přímá odpověď / Diagnóza:** 1–2 jasné věty hned na začátek.',
+        '   - **🛠️ Z praxe servisu BLAZE HARMONY:** *(uveď jen pokud se k dotazu váže servisní zkušenost z podkladů)*',
+        '   - **✅ Postup řešení krok za krokem:** číslované, konkrétní kroky (přesné hodnoty, menu, čísla dílů).',
+        '   - **⚠️ Kontrola a bezpečnost:** klíčové varování nebo podmínka (tah komína, teplota zpátečky, bezpečnost elektro/přetopení), pokud je relevantní.',
+        '   - **📚 Citované zdroje:** přímo u důležitých údajů nebo na konci uveď přesný název dokumentu a stranu ve formátu `[Název dokumentu, str. X]`.',
+        '   - **❓ Upřesňující dotaz:** *(pouze pokud pro 100% přesnou diagnostiku chybí 1–2 zásadní informace, např. vlhkost paliva, kód chyby nebo konkrétní verze regulátoru — zeptej se stručně jako zkušený technik).*',
+        `DETEKOVANÝ ZÁMĚR DOTAZU: ${queryAnalysis.intents.join(', ')}${queryAnalysis.codes.length > 0 ? ` | Kódy/čísla v dotazu: ${queryAnalysis.codes.join(', ')}` : ''}`
       );
 
       if (selected) {
         const kindLabel = selected.kind === 'burner' ? 'Hořák' : (selected.kind === 'regulator' ? 'Regulátor' : (selected.kind === 'accessory' ? 'Příslušenství' : 'Kotel'));
         sections.push(
-          '\n=== AKTIVNÍ VYBRANÝ KOTEL / PŘÍSLUŠENSTVÍ UŽIVATELE (NEJVYŠŠÍ PRIORITA) ===',
+          '\n=== AKTIVNÍ VYBRANÉ ZAŘÍZENÍ UŽIVATELE (NEJVYŠŠÍ PRIORITA) ===',
           `- Vybraný typ: [${kindLabel}] ${selected.name} (Řada: ${selected.series || '-'})`,
-          `- Přiřazený regulátor: ${selected.regulatorType || 'neuveden'}`,
+          `- Přiřazený regulátor: ${activeRegName || 'neuveden'}`,
           selected.description ? `- Popis: ${selected.description}` : '',
-          `INSTRUKCE: Uživatel před položením dotazu zvolil KONKRÉTNĚ tento typ (${selected.name}${selected.regulatorType ? `, regulátor ${selected.regulatorType}` : ''}).`,
-          'Odpovídej VÝHRADNĚ pro tento vybraný typ kotle a jeho regulátor. Níže máš přiloženy vyfiltrované návody přesně pro tento kotel a jeho regulátor (návody jiných kotlů byly záměrně vynechány). V odpovědi jasně uveď, pro jaký kotel a regulátor postup platí.'
+          `INSTRUKCE: Odpovídej VÝHRADNĚ pro ${selected.name}${activeRegName ? ` s regulátorem ${activeRegName}` : ''}. Návody jiných kotlů byly záměrně vynechány.`
         );
       } else {
         sections.push(
-          'DŮLEŽITÉ PRO REGULÁTORY: Uživatel zatím nezvolil konkrétní typ kotle. Pokud dotaz závisí na konkrétním modelu kotle nebo typu regulátoru, zkontroluj přehled níže a případně uživatele doporuč vybrat jeho konkrétní typ kotle v liště „🔥 Vyberte typ kotle“ nad chatem.'
+          '\nDŮLEŽITÉ: Uživatel zatím nevybral konkrétní typ kotle. Pokud odpověď závisí na konkrétním modelu nebo regulátoru, zkontroluj přehled níže a doporuč vybrat konkrétní typ v horní liště „1 Vyberte typ kotle“.'
         );
         if (state.boilers.length > 0) {
-          sections.push('\n=== PŘEHLED TYPŮ KOTLŮ, PŘÍSLUŠENSTVÍ A PŘIŘAZENÝCH REGULÁTORŮ ===');
+          sections.push('\n=== PŘEHLED ZAŘÍZENÍ A PŘIŘAZENÝCH REGULÁTORŮ ===');
           state.boilers.forEach((b) => {
             const kindLabel = b.kind === 'burner' ? 'Hořák' : (b.kind === 'regulator' ? 'Regulátor' : (b.kind === 'accessory' ? 'Příslušenství' : 'Kotel'));
-            const regLabel = b.regulatorType ? ` | Regulátor: ${b.regulatorType}` : ' | Regulátor: neuveden';
-            const descLabel = b.description ? ` | Popis: ${b.description}` : '';
-            sections.push(`- [${kindLabel}] ${b.name} | Řada: ${b.series || '-'}${regLabel}${descLabel}`);
+            const regLabel = b.regulatorType ? ` | Regulátor: ${b.regulatorType}` : '';
+            sections.push(`- [${kindLabel}] ${b.name} | Řada: ${b.series || '-'}${regLabel}`);
           });
         }
       }
@@ -1236,65 +1549,37 @@
         });
       }
 
-      const orderedDocs = selected
-        ? [...serviceDocs, ...primaryDocs, ...regulatorDocs, ...generalDocs]
-        : [...serviceDocs, ...primaryDocs];
-      let usedChars = 0;
-
-      if (serviceDocs.length > 0) {
-        sections.push(
-          '\n=== OVĚŘENÉ SERVISNÍ ZKUŠENOSTI Z PRAXE BLAZE HARMONY (VYSOKÁ PRIORITA) ===',
-          'INSTRUKCE: Následující záznamy označené [SERVISNÍ PRAXE] pocházejí přímo z reálných zkušeností servisních techniků BLAZE HARMONY. Při řešení poruch, závad, seřizování a praktických dotazů zákazníků i topenářů VŽDY ber tyto zkušenosti z praxe přednostně v potaz vedle oficiálních manuálů!'
-        );
-      }
-
-      const activeRegName = linkedRegulator ? linkedRegulator.name : (selected?.regulatorType || '');
-      sections.push(selected
-        ? `\n=== VYFILTROVANÁ DOKUMENTACE PRO: ${selected.name}${activeRegName ? ` (REGULÁTOR: ${activeRegName})` : ''} ===`
-        : '\n=== AKTIVNÍ TECHNICKÁ DOKUMENTACE BLAZE HARMONY ==='
+      // Připojení chytrým algoritmem vybraných nejrelevantnějších úseků (Hybrid RAG)
+      sections.push(
+        `\n=== NEJRELEVANTNĚJŠÍ ÚSEKY DOKUMENTACE PRO TENTO DOTAZ (vybráno ${retrieval.selectedPassages.length} z ${retrieval.totalPassagesScanned} úseků) ===`
       );
 
-      if (orderedDocs.length === 0) {
+      if (retrieval.selectedPassages.length === 0) {
         sections.push(selected
           ? `(Pro vybraný typ ${selected.name} zatím nejsou v databázi nahrané žádné návody. Jasně na to uživatele upozorni a nevymýšlej si konkrétní servisní hodnoty.)`
-          : '(Žádné dokumenty nejsou aktuálně k dispozici.)'
+          : '(Žádné technické dokumenty nejsou aktuálně k dispozici.)'
         );
       } else {
-        for (const docItem of orderedDocs) {
-          const matchedBoiler = docItem.boilerId ? state.boilers.find(b => b.id === docItem.boilerId) : null;
-          const regInfo = docItem.regulatorType || matchedBoiler?.regulatorType || '';
-          const regPart = regInfo ? ` | Regulátor: ${regInfo}` : '';
-          const tag = serviceDocs.includes(docItem)
+        for (const p of retrieval.selectedPassages) {
+          const tierTag = p.tier === 'service'
             ? 'SERVISNÍ PRAXE — VYSOKÁ PRIORITA'
-            : selected
-              ? (primaryDocs.includes(docItem)
-                  ? 'PRIMÁRNÍ NÁVOD KOTLE'
-                  : regulatorDocs.includes(docItem)
-                    ? `NÁVOD PŘIŘAZENÉHO REGULÁTORU: ${activeRegName}`
-                    : 'DOPLŇKOVÝ PODKLAD')
-              : 'DOKUMENT';
-          const header = `\n--- [${tag}] DOKUMENT: ${docItem.title} (${docItem.category || 'Manuál'}${regPart}) ---\n`;
-          const body = docItem.content || '';
-          const remaining = MAX_CONTEXT_CHARS - usedChars;
-
-          if (remaining <= header.length + 50) {
-            sections.push('\n[Upozornění: Další dokumenty přesáhly bezpečnostní limit kontextu 180 000 znaků a nebyly připojeny.]');
-            break;
-          }
-
-          if (header.length + body.length <= remaining) {
-            sections.push(header + body);
-            usedChars += header.length + body.length;
-          } else {
-            const allowedBodyChars = remaining - header.length - 60;
-            sections.push(header + body.slice(0, allowedBodyChars) + '\n[...text dokumentu zkrácen kvůli limitu 180 000 znaků...]');
-            usedChars = MAX_CONTEXT_CHARS;
-            break;
-          }
+            : p.tier === 'primary'
+              ? 'PRIMÁRNÍ NÁVOD'
+              : p.tier === 'regulator'
+                ? `NÁVOD REGULÁTORU${activeRegName ? `: ${activeRegName}` : ''}`
+                : p.tier === 'spare_part'
+                  ? 'KATALOG NÁHRADNÍCH DÍLŮ'
+                  : 'DOPLŇKOVÝ PODKLAD';
+          const pagePart = p.page ? ` | Strana ${p.page}` : '';
+          sections.push(`\n--- [${tierTag}] Zdroj: ${p.title}${pagePart} ---\n${p.text}`);
         }
       }
 
-      return sections.filter(Boolean).join('\n');
+      return {
+        systemPrompt: sections.filter(Boolean).join('\n'),
+        citations: retrieval.citations,
+        audienceMode: queryAnalysis.audienceMode
+      };
     }
 
     // =========================================================================
@@ -1305,7 +1590,7 @@
         throw new Error('Nejprve prosím nastavte svůj Google AI Studio API klíč v menu „⚙️ API & Model“.');
       }
 
-      const systemPrompt = buildSystemPrompt();
+      const { systemPrompt, citations } = buildSystemPrompt(conversationMessages);
 
       // Gemini vyžaduje, aby konverzace v `contents` začínala zprávou `user` a neobsahovala prázdné položky
       const apiContents = [];
@@ -1325,7 +1610,9 @@
         },
         contents: apiContents,
         generationConfig: {
-          temperature: 0.2
+          temperature: 0.15,
+          topP: 0.9,
+          maxOutputTokens: 4096
         }
       });
 
@@ -1383,7 +1670,7 @@
               saveState();
               renderAll();
             }
-            return candidateText;
+            return { text: candidateText, citations };
           }
 
           const apiErr = payload?.error?.message || `HTTP ${response.status}`;
@@ -1514,13 +1801,16 @@
       renderTypingIndicator(true);
 
       try {
-        const replyText = await callGeminiApi(state.messages);
+        const replyResult = await callGeminiApi(state.messages);
+        const replyText = typeof replyResult === 'string' ? replyResult : replyResult.text;
+        const replyCitations = (replyResult && Array.isArray(replyResult.citations)) ? replyResult.citations : [];
         const attachedVideo = state.pendingAttachedVideo || null;
         state.pendingAttachedVideo = null;
         state.messages.push({
           id: generateId('model'),
           role: 'model',
           text: replyText,
+          citations: replyCitations,
           attachedVideo,
           model: state.model,
           timestamp: new Date().toISOString()
@@ -1978,6 +2268,22 @@
               <div class="chat-prose text-sm leading-relaxed break-words">
                 ${formatRichText(msg.text)}
               </div>
+              ${Array.isArray(msg.citations) && msg.citations.length > 0 ? `
+                <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10px] font-semibold uppercase tracking-wide text-slate-400 mr-0.5">📚 Podklady:</span>
+                  ${msg.citations.map(c => {
+                    const pagesStr = Array.isArray(c.pages) && c.pages.length > 0 ? ` (str. ${c.pages.join(', ')})` : '';
+                    const pillCls = c.tier === 'service'
+                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                      : c.tier === 'regulator'
+                        ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                        : c.tier === 'spare_part'
+                          ? 'bg-sky-50 text-sky-700 border-sky-200'
+                          : 'bg-slate-100 text-slate-700 border-slate-200';
+                    return `<span class="text-[10px] px-2 py-0.5 rounded-full border ${pillCls} font-medium">${c.icon || '📄'} ${escapeHtml(c.title)}${escapeHtml(pagesStr)}</span>`;
+                  }).join('')}
+                </div>
+              ` : ''}
               ${msg.attachedVideo && msg.attachedVideo.embedUrl ? `
                 <div class="mt-3 rounded-xl overflow-hidden border border-slate-200 bg-slate-950 shadow-xs">
                   <div class="px-3 py-2 bg-slate-900 text-white text-xs flex items-center justify-between gap-2">
